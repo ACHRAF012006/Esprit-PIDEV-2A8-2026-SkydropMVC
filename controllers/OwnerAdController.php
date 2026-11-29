@@ -1,10 +1,15 @@
 <?php
 
 /**
- * S5 Karim - Back office of an advertiser or a shop owner: MY ads.
- * List (JOIN placements, status tags), create, edit while the ad is pending, delete while it is pending or rejected.
- * The price is days x the placement's price per day, computed here (never read from the form); assets/js/ads.js only
- * shows a preview before saving.
+ * S5 Karim - The advertiser's space (an advertiser or a shop owner who advertises their shop): MY ads.
+ * List, detail, create, edit, delete, simulated payment and statistics (views, clicks, click-through rate).
+ *
+ * Business rules checked here:
+ *   - the price is duration x the placement's price per day, computed from the database (never read from the form);
+ *   - an ad can be edited only while it is pending or rejected; editing a rejected ad sends it again for approval;
+ *   - an ad can be paid only once it is approved, and only once;
+ *   - a paid ad cannot be deleted before it is over (its days are bought);
+ *   - an ad is shown on the site only when it is approved AND paid AND today is between its dates (AdController).
  * Security: Auth::requireRole('advertiser', 'shop_owner') first, Csrf::check() on every POST, and every query on an ad
  * has "AND a.advertiser_id = :me": an advertiser never sees or changes the ad of another one.
  */
@@ -13,41 +18,94 @@ final class OwnerAdController extends Controller
     protected string $layout = 'owner';
     private \PDO $db;
 
-    /** Longest ad, in days (both dates included). */
-    public const MAX_DAYS = 60;
+    /** The first day is at most this many days from today. */
+    public const MAX_START_DAYS = 90;
+    /** Largest image, in bytes (2 MB). */
+    public const MAX_IMAGE_BYTES = 2097152;
+    /** Accepted image types (checked on the file content, not on its name) and the extension they are saved with. */
+    public const IMAGE_TYPES = ['image/jpeg' => 'jpg', 'image/png' => 'png', 'image/webp' => 'webp'];
 
     public function __construct()
     {
         $this->db = \Database::getConnexion();
     }
 
+    // =================================================================================================
+    // READ: list, detail, statistics
+    // =================================================================================================
+
     public function index(): void
     {
         Auth::requireRole('advertiser', 'shop_owner');
-        $stmt = $this->db->prepare(AdController::SELECT . ' WHERE a.advertiser_id = :me ORDER BY a.created_at DESC, a.id DESC');
-        $stmt->execute(['me' => Auth::id()]);
         $this->render('owner/ads', [
             'title' => 'My ads | SKYDROP Back office',
-            'ads' => array_map([AdModel::class, 'fromArray'], $stmt->fetchAll()),
-            'today' => date('Y-m-d'),
+            'ads' => $this->findAllMine(),
+            'pageStyles' => ['css/ads.css'],
         ]);
     }
 
-    /** Create (no id) or edit (?id=, only while pending). */
+    public function show(string $id): void
+    {
+        Auth::requireRole('advertiser', 'shop_owner');
+        (new AdController())->refreshStatuses();
+        $ad = $this->findMine((int) $id) ?? abort(404);
+        $this->render('owner/ad', [
+            'title' => $ad->getTitle() . ' | SKYDROP Back office',
+            'ad' => $ad,
+            'pageStyles' => ['css/ads.css'],
+        ]);
+    }
+
+    /** Statistics of all my ads: totals, then one line per ad. Views and clicks are counted on the site (AdController). */
+    public function stats(): void
+    {
+        Auth::requireRole('advertiser', 'shop_owner');
+        $ads = $this->findAllMine();
+        usort($ads, static fn (AdModel $a, AdModel $b): int => $b->getViews() <=> $a->getViews());
+        $this->render('owner/ad-stats', [
+            'title' => 'Ad statistics | SKYDROP Back office',
+            'ads' => $ads,
+            'totals' => $this->totals(),
+        ]);
+    }
+
+    /**
+     * For the tile of the advertiser overview (slot "owner-dashboard", views/owner/ad-tile.php): my totals,
+     * or null for an account that cannot advertise.
+     */
+    public function dashboardSummary(): ?array
+    {
+        if (!Auth::hasRole('advertiser', 'shop_owner')) {
+            return null;
+        }
+        (new AdController())->refreshStatuses();
+        return $this->totals();
+    }
+
+    // =================================================================================================
+    // CREATE / UPDATE
+    // =================================================================================================
+
+    /** Create (no id) or edit (?id=, only while pending or rejected). */
     public function form(): void
     {
         Auth::requireRole('advertiser', 'shop_owner');
         $ad = null;
         if (isset($_GET['id'])) {
             $ad = $this->findMine((int) $_GET['id']) ?? abort(404);
-            $this->onlyPending($ad);
+            $this->onlyEditable($ad);
         }
+        $today = new \DateTimeImmutable('today');
         $this->render('owner/ad-form', [
             'title' => ($ad ? 'Edit an ad' : 'Create an ad') . ' | SKYDROP Back office',
             'ad' => $ad,
             'placements' => (new AdminPlacementController())->active(),
-            'today' => date('Y-m-d'),
-            'maxDays' => self::MAX_DAYS,
+            'areas' => AdModel::AREAS,
+            'durations' => AdModel::DURATIONS,
+            'today' => $today->format('Y-m-d'),
+            'lastStart' => $today->modify('+' . self::MAX_START_DAYS . ' days')->format('Y-m-d'),
+            'maxStartDays' => self::MAX_START_DAYS,
+            'maxImageMb' => self::MAX_IMAGE_BYTES / 1048576,
             'pageStyles' => ['css/ads.css'],
             'pageScripts' => ['js/ads.js'],
         ] + $this->formState());
@@ -60,19 +118,20 @@ final class OwnerAdController extends Controller
         $id = (int) ($_POST['id'] ?? 0);
         $existing = $id > 0 ? ($this->findMine($id) ?? abort(404)) : null;
         if ($existing) {
-            $this->onlyPending($existing);
+            $this->onlyEditable($existing);
         }
 
         $v = (new Validator($_POST))
             ->required('placement_id')
             ->required('title')->minLen('title', 5)->maxLen('title', 80)
-            ->required('body')->minLen('body', 10)->maxLen('body', 300)
+            ->required('description')->minLen('description', 10)->maxLen('description', 300)
             ->maxLen('link', 255)
-            ->required('starts_at')
-            ->required('ends_at');
+            ->required('area')->in('area', AdModel::AREAS)
+            ->required('duration_days')->in('duration_days', array_map('strval', AdModel::DURATIONS))
+            ->required('starts_at');
         $errors = $v->errors();
 
-        // The placement must be one of the active placements of the list.
+        // The placement must be one of the available placements of the list.
         $placement = null;
         if (!isset($errors['placement_id'])) {
             $placement = (new AdminPlacementController())->findById((int) $v->get('placement_id'));
@@ -88,79 +147,158 @@ final class OwnerAdController extends Controller
             $errors['link'] = 'Write a link that starts with http:// or https://, or leave it empty.';
         }
 
-        // Dates: the start today or later, the end on or after the start, at most MAX_DAYS days.
+        // First day: a real date, today or later, at most MAX_START_DAYS days from today.
         $start = $this->date($v->get('starts_at'));
-        $end = $this->date($v->get('ends_at'));
+        $today = new \DateTimeImmutable('today');
         if (!isset($errors['starts_at']) && $start === null) {
             $errors['starts_at'] = 'Write a date, for example 2026-12-01.';
-        }
-        if (!isset($errors['ends_at']) && $end === null) {
-            $errors['ends_at'] = 'Write a date, for example 2026-12-01.';
-        }
-        $today = new \DateTimeImmutable('today');
-        if (!isset($errors['starts_at']) && $start < $today) {
+        } elseif (!isset($errors['starts_at']) && $start < $today) {
             $errors['starts_at'] = 'The start must be today or later.';
+        } elseif (!isset($errors['starts_at']) && $start > $today->modify('+' . self::MAX_START_DAYS . ' days')) {
+            $errors['starts_at'] = 'The start must be within the next ' . self::MAX_START_DAYS . ' days.';
         }
-        $days = 0;
-        if ($start !== null && $end !== null && !isset($errors['ends_at'])) {
-            $days = (int) $start->diff($end)->format('%r%a') + 1;
-            if ($end < $start) {
-                $errors['ends_at'] = 'The end must be on or after the start.';
-            } elseif ($days > self::MAX_DAYS) {
-                $errors['ends_at'] = 'An ad runs at most ' . self::MAX_DAYS . ' days.';
+
+        // Image: required when the ad has none yet; checked last, and saved only when everything else is right.
+        $hasFile = isset($_FILES['image']) && is_array($_FILES['image']) && ($_FILES['image']['error'] ?? UPLOAD_ERR_NO_FILE) !== UPLOAD_ERR_NO_FILE;
+        if (!$hasFile && ($existing === null || $existing->getImage() === null)) {
+            $errors['image'] = 'This field is required.';
+        } elseif ($hasFile) {
+            $imageError = $this->imageError($_FILES['image']);
+            if ($imageError !== null) {
+                $errors['image'] = $imageError;
             }
         }
 
         if ($errors) {
             $_SESSION['errors'] = $errors;
-            $_SESSION['old'] = array_intersect_key($_POST, array_flip(['placement_id', 'title', 'body', 'link', 'starts_at', 'ends_at']));
+            $_SESSION['old'] = array_intersect_key($_POST, array_flip(['placement_id', 'title', 'description', 'link', 'area', 'duration_days', 'starts_at']));
             $this->redirect($existing ? route('owner-ad-form', ['id' => $id]) : route('owner-ad-form'));
         }
 
-        // Rule: the price is computed on the server, from the database price of the placement.
+        // Rule: the last day and the price are computed on the server, from the duration and the database price.
+        $days = (int) $v->get('duration_days');
+        $end = $start->modify('+' . ($days - 1) . ' days');
         $total = round($days * $placement->getPricePerDay(), 3);
+        $image = $hasFile ? $this->storeImage($_FILES['image']) : $existing->getImage();
+
         $args = [
             'placement' => $placement->getId(),
             'title' => $v->get('title'),
-            'body' => $v->get('body'),
+            'description' => $v->get('description'),
+            'image' => $image,
             'link' => $link !== '' ? $link : null,
+            'area' => $v->get('area'),
+            'days' => $days,
             'start' => $start->format('Y-m-d'),
             'end' => $end->format('Y-m-d'),
             'price' => $total,
             'me' => Auth::id(),
         ];
         if ($existing) {
-            $stmt = $this->db->prepare("UPDATE ads SET placement_id = :placement, title = :title, body = :body, link = :link,
-                starts_at = :start, ends_at = :end, total_price = :price
-                WHERE id = :id AND advertiser_id = :me AND status = 'pending'");
+            // Saving a rejected ad sends it again for approval: back to pending, the old review note is removed.
+            $stmt = $this->db->prepare("UPDATE ads SET placement_id = :placement, title = :title, description = :description,
+                image = :image, link = :link, area = :area, duration_days = :days, starts_at = :start, ends_at = :end,
+                total_price = :price, status = 'pending', review_note = NULL
+                WHERE id = :id AND advertiser_id = :me AND status IN ('pending', 'rejected')");
             $stmt->execute($args + ['id' => $id]);
+            if ($hasFile) {
+                (new AdController())->deleteImage($existing->getImage()); // the old file is no longer used
+            }
         } else {
-            $stmt = $this->db->prepare("INSERT INTO ads (advertiser_id, placement_id, title, body, link, starts_at, ends_at, total_price, status)
-                VALUES (:me, :placement, :title, :body, :link, :start, :end, :price, 'pending')");
+            $stmt = $this->db->prepare("INSERT INTO ads (advertiser_id, placement_id, title, description, image, link, area,
+                duration_days, starts_at, ends_at, total_price, status)
+                VALUES (:me, :placement, :title, :description, :image, :link, :area, :days, :start, :end, :price, 'pending')");
             $stmt->execute($args);
         }
-        flash('success', sprintf('Your ad "%s" is saved: %d day%s x %s TND = %s TND. An administrator checks it before it is shown.',
-            $args['title'], $days, $days === 1 ? '' : 's', number_format($placement->getPricePerDay(), 3), number_format($total, 3)));
-        $this->redirect(route('owner-ads'));
-    }
-
-    /** Rule: only a pending or rejected ad can be deleted (an approved ad is paid and planned). */
-    public function delete(string $id): void
-    {
-        Auth::requireRole('advertiser', 'shop_owner');
-        Csrf::check();
-        $ad = $this->findMine((int) $id) ?? abort(404);
-        if ($ad->getStatus() === 'approved') {
-            flash('error', 'The ad "' . $ad->getTitle() . '" is approved, so it cannot be deleted. Only a pending or rejected ad can be deleted.');
-        } else {
-            $stmt = $this->db->prepare("DELETE FROM ads WHERE id = :id AND advertiser_id = :me AND status IN ('pending', 'rejected')");
-            $stmt->execute(['id' => $ad->getId(), 'me' => Auth::id()]);
-            flash('success', 'The ad "' . $ad->getTitle() . '" is deleted.');
-        }
+        flash('success', sprintf('Your ad "%s" is sent for approval: %d days x %s TND = %s TND. You pay once an administrator approves it.',
+            $args['title'], $days, number_format($placement->getPricePerDay(), 3), number_format($total, 3)));
         $this->redirect(route('owner-ads'));
     }
 
     // =================================================================================================
+    // DELETE
+    // =================================================================================================
+
+    /** Rule: a paid ad cannot be deleted before it is over (pending, rejected, unpaid or expired ads can). */
+    public function delete(string $id): void
+    {
+        Auth::requireRole('advertiser', 'shop_owner');
+        Csrf::check();
+        (new AdController())->refreshStatuses();
+        $ad = $this->findMine((int) $id) ?? abort(404);
+        if ($ad->isPaid() && $ad->getStatus() !== 'expired') {
+            flash('error', 'The ad "' . $ad->getTitle() . '" is paid and not over yet, so it cannot be deleted.');
+            $this->redirect(route('owner-ads'));
+        }
+        $stmt = $this->db->prepare("DELETE FROM ads WHERE id = :id AND advertiser_id = :me
+            AND (payment_status = 'unpaid' OR status = 'expired')");
+        $stmt->execute(['id' => $ad->getId(), 'me' => Auth::id()]);
+        (new AdController())->deleteImage($ad->getImage());
+        flash('success', 'The ad "' . $ad->getTitle() . '" is deleted.');
+        $this->redirect(route('owner-ads'));
+    }
+
+    // =================================================================================================
+    // PAYMENT (simulated: no card number is asked, no money moves)
+    // =================================================================================================
+
+    public function payForm(string $id): void
+    {
+        Auth::requireRole('advertiser', 'shop_owner');
+        (new AdController())->refreshStatuses();
+        $ad = $this->findMine((int) $id) ?? abort(404);
+        $this->onlyPayable($ad);
+        $this->render('owner/ad-pay', [
+            'title' => 'Pay an ad | SKYDROP Back office',
+            'ad' => $ad,
+            'methods' => AdModel::PAYMENT_METHODS,
+            'pageStyles' => ['css/ads.css'],
+        ] + $this->formState());
+    }
+
+    public function pay(string $id): void
+    {
+        Auth::requireRole('advertiser', 'shop_owner');
+        Csrf::check();
+        (new AdController())->refreshStatuses();
+        $ad = $this->findMine((int) $id) ?? abort(404);
+        $this->onlyPayable($ad);
+        $v = (new Validator($_POST))
+            ->required('payment_method')->in('payment_method', array_keys(AdModel::PAYMENT_METHODS))
+            ->required('accept');
+        if ($v->fails()) {
+            $_SESSION['errors'] = $v->errors();
+            $_SESSION['old'] = array_intersect_key($_POST, array_flip(['payment_method']));
+            $this->redirect(route('owner-ad-pay', ['id' => $ad->getId()]));
+        }
+        // The amount is the price stored with the ad, never a value of the form. "payment_status = 'unpaid'" in the
+        // UPDATE: a second click on "Pay" cannot pay twice.
+        $ref = 'SIM-' . strtoupper(bin2hex(random_bytes(4)));
+        $stmt = $this->db->prepare("UPDATE ads SET payment_status = 'paid', payment_method = :method, payment_ref = :ref, paid_at = NOW()
+            WHERE id = :id AND advertiser_id = :me AND status = 'approved' AND payment_status = 'unpaid'");
+        $stmt->execute(['method' => $v->get('payment_method'), 'ref' => $ref, 'id' => $ad->getId(), 'me' => Auth::id()]);
+        if ($stmt->rowCount() !== 1) {
+            flash('error', 'This ad cannot be paid now.');
+            $this->redirect(route('owner-ad', ['id' => $ad->getId()]));
+        }
+        (new AdController())->refreshStatuses(); // paid + today in its dates -> active at once
+        flash('success', sprintf('Payment of %s TND accepted (simulation, reference %s). The ad is shown from %s to %s.',
+            number_format($ad->getTotalPrice(), 3), $ref, $ad->getStartsAt(), $ad->getEndsAt()));
+        $this->redirect(route('owner-ad', ['id' => $ad->getId()]));
+    }
+
+    // =================================================================================================
+    // DATA ACCESS AND RULES
+    // =================================================================================================
+
+    /** @return AdModel[] all my ads, newest first. */
+    private function findAllMine(): array
+    {
+        (new AdController())->refreshStatuses();
+        $stmt = $this->db->prepare(AdController::SELECT . ' WHERE a.advertiser_id = :me ORDER BY a.created_at DESC, a.id DESC');
+        $stmt->execute(['me' => Auth::id()]);
+        return array_map([AdModel::class, 'fromArray'], $stmt->fetchAll());
+    }
 
     /** One of MY ads, or null (the ad of another advertiser is "not found", never shown). */
     private function findMine(int $id): ?AdModel
@@ -171,14 +309,81 @@ final class OwnerAdController extends Controller
         return $row ? AdModel::fromArray($row) : null;
     }
 
-    /** Rule: a pending ad can be edited, an approved or rejected one not. */
-    private function onlyPending(AdModel $ad): void
+    /** My totals: number of ads, active ads, views, clicks, click-through rate and the money paid. */
+    private function totals(): array
     {
-        if ($ad->getStatus() !== 'pending') {
+        $stmt = $this->db->prepare("SELECT COUNT(*) AS ads, COALESCE(SUM(status = 'active'), 0) AS active,
+                COALESCE(SUM(views), 0) AS views, COALESCE(SUM(clicks), 0) AS clicks,
+                COALESCE(SUM(CASE WHEN payment_status = 'paid' THEN total_price ELSE 0 END), 0) AS spent
+            FROM ads WHERE advertiser_id = :me");
+        $stmt->execute(['me' => Auth::id()]);
+        $row = $stmt->fetch();
+        $views = (int) $row['views'];
+        return [
+            'ads' => (int) $row['ads'],
+            'active' => (int) $row['active'],
+            'views' => $views,
+            'clicks' => (int) $row['clicks'],
+            'ctr' => $views > 0 ? round((int) $row['clicks'] * 100 / $views, 1) : 0.0,
+            'spent' => (float) $row['spent'],
+        ];
+    }
+
+    /** Rule: a pending or rejected ad can be edited; an approved, active, expired or suspended one cannot. */
+    private function onlyEditable(AdModel $ad): void
+    {
+        if (!in_array($ad->getStatus(), ['pending', 'rejected'], true)) {
             flash('error', 'The ad "' . $ad->getTitle() . '" is ' . strtolower($ad->getStatusLabel())
-                . ', so it cannot be changed. Only a pending ad can be edited.');
+                . ', so it cannot be changed. Only a pending or rejected ad can be edited.');
             $this->redirect(route('owner-ads'));
         }
+    }
+
+    /** Rule: only an approved ad that is not paid yet can be paid. */
+    private function onlyPayable(AdModel $ad): void
+    {
+        if ($ad->getStatus() !== 'approved' || $ad->isPaid()) {
+            flash('error', $ad->isPaid()
+                ? 'The ad "' . $ad->getTitle() . '" is already paid.'
+                : 'The ad "' . $ad->getTitle() . '" is ' . strtolower($ad->getStatusLabel()) . ': only an approved ad can be paid.');
+            $this->redirect(route('owner-ad', ['id' => $ad->getId()]));
+        }
+    }
+
+    /**
+     * The message of a wrong upload, or null. The type is read from the file content (finfo), never from its name or
+     * from the type sent by the browser, which anybody can change.
+     */
+    private function imageError(array $file): ?string
+    {
+        $error = (int) ($file['error'] ?? UPLOAD_ERR_NO_FILE);
+        if (in_array($error, [UPLOAD_ERR_INI_SIZE, UPLOAD_ERR_FORM_SIZE], true)
+            || ($error === UPLOAD_ERR_OK && (int) $file['size'] > self::MAX_IMAGE_BYTES)) {
+            return 'The image must be 2 MB or less.';
+        }
+        if ($error !== UPLOAD_ERR_OK || !is_uploaded_file((string) $file['tmp_name'])) {
+            return 'The image could not be uploaded. Try again.';
+        }
+        $type = (new \finfo(FILEINFO_MIME_TYPE))->file((string) $file['tmp_name']);
+        if (!isset(self::IMAGE_TYPES[$type]) || @getimagesize((string) $file['tmp_name']) === false) {
+            return 'Choose a JPG, PNG or WEBP image.';
+        }
+        return null;
+    }
+
+    /** Saves a checked upload under a random name (never the name sent by the browser) and returns that name. */
+    private function storeImage(array $file): string
+    {
+        $dir = ROOT_PATH . '/' . AdController::IMAGE_DIR;
+        if (!is_dir($dir)) {
+            mkdir($dir, 0755, true);
+        }
+        $type = (new \finfo(FILEINFO_MIME_TYPE))->file((string) $file['tmp_name']);
+        $name = bin2hex(random_bytes(16)) . '.' . self::IMAGE_TYPES[$type];
+        if (!move_uploaded_file((string) $file['tmp_name'], $dir . '/' . $name)) {
+            throw new RuntimeException('The ad image could not be saved in ' . AdController::IMAGE_DIR . '.');
+        }
+        return $name;
     }
 
     /** "2026-12-01" -> a date, or null when the text is not a real date in this format. */
