@@ -1,14 +1,16 @@
 /*
  * S5 Karim - Ad form (views/owner/ad-form.php), loaded after forms.js.
- * 1. Price preview: number of days (both dates included) x the price per day of the chosen placement (data-price).
- *    Only a preview: OwnerAdController computes the price again from the database.
- * 2. The two date rules that forms.js has no attribute for, with the same messages as the server:
- *    the first day is today or later (data-today = the server's date), and an ad runs at most data-max-days days.
+ * 1. Preview: last day (first day + duration - 1) and price (duration x the price per day of the chosen placement).
+ *    Only a preview: OwnerAdController computes both again from the database.
+ * 2. The rules that forms.js has no attribute for, with the same messages as the server:
+ *    the first day is between today (data-today, the server's date) and data-last-start,
+ *    and the image is a JPG, PNG or WEBP file of at most data-max-image bytes.
  */
 (function () {
     'use strict';
 
     var DAY = 86400000;
+    var TYPES = ['image/jpeg', 'image/png', 'image/webp'];
 
     /** "2026-12-01" -> milliseconds (UTC, so that summer time never changes the number of days), or NaN. */
     function parse(text) {
@@ -16,33 +18,48 @@
         return m ? Date.UTC(+m[1], +m[2] - 1, +m[3]) : NaN;
     }
 
-    function days(form) {
-        var start = parse(form.querySelector('#starts_at').value);
-        var end = parse(form.querySelector('#ends_at').value);
-        return isNaN(start) || isNaN(end) || end < start ? 0 : Math.round((end - start) / DAY) + 1;
+    /** Milliseconds (UTC) -> "2026-12-01". */
+    function format(ms) {
+        return new Date(ms).toISOString().slice(0, 10);
     }
 
     function preview(form) {
         var select = form.querySelector('#placement_id');
         var option = select.options[select.selectedIndex];
         var price = option ? parseFloat(option.getAttribute('data-price')) : NaN;
-        var n = days(form);
+        var days = parseInt(form.querySelector('#duration_days').value, 10);
+        var start = parse(form.querySelector('#starts_at').value);
         var out = form.querySelector('#adPricePreview');
-        if (isNaN(price) || n === 0) {
-            out.textContent = 'Choose a placement and the two dates to see the price.';
+        if (isNaN(price) || isNaN(days)) {
+            out.textContent = 'Choose a placement and a duration to see the price.';
             return;
         }
-        out.textContent = n + ' day' + (n === 1 ? '' : 's') + ' x ' + price.toFixed(3) + ' TND = ' + (n * price).toFixed(3) + ' TND';
+        var text = days + ' days x ' + price.toFixed(3) + ' TND = ' + (days * price).toFixed(3) + ' TND';
+        if (!isNaN(start)) {
+            text += ', from ' + format(start) + ' to ' + format(start + (days - 1) * DAY);
+        }
+        out.textContent = text;
     }
 
-    /** The message of the date rule broken by a field, or ''. */
-    function dateRule(field, form) {
-        var value = field.value.trim();
-        if (field.id === 'starts_at' && value !== '' && value < form.dataset.today) {
-            return 'The start must be today or later.';
+    /** The message of the rule broken by a field, or ''. */
+    function rule(field, form) {
+        if (field.id === 'starts_at') {
+            var value = field.value.trim();
+            if (value !== '' && value < form.dataset.today) {
+                return 'The start must be today or later.';
+            }
+            if (value !== '' && value > form.dataset.lastStart) {
+                return 'The start must be within the next ' + form.dataset.maxStartDays + ' days.';
+            }
         }
-        if (field.id === 'ends_at' && days(form) > +form.dataset.maxDays) {
-            return 'An ad runs at most ' + form.dataset.maxDays + ' days.';
+        if (field.id === 'image' && field.files && field.files.length === 1) {
+            var file = field.files[0];
+            if (file.size > +form.dataset.maxImage) {
+                return 'The image must be 2 MB or less.';
+            }
+            if (TYPES.indexOf(file.type) === -1) {
+                return 'Choose a JPG, PNG or WEBP image.';
+            }
         }
         return '';
     }
@@ -71,17 +88,17 @@
         if (server) { server.hidden = true; }
     }
 
-    /** Checks both date fields; returns the first wrong one. A field that forms.js already marks keeps its message. */
-    function checkDates(form) {
+    /** Checks the first day and the image; returns the first wrong field. A field forms.js already marks keeps its message. */
+    function checkAll(form) {
         var first = null;
-        ['starts_at', 'ends_at'].forEach(function (id) {
+        ['starts_at', 'image'].forEach(function (id) {
             var field = form.querySelector('#' + id);
             if (document.getElementById(id + '-client-error')) {
                 show(field, '');
                 field.setAttribute('aria-invalid', 'true'); // still wrong: forms.js shows its own message
                 return;
             }
-            var message = dateRule(field, form);
+            var message = rule(field, form);
             show(field, message);
             if (message && !first) { first = field; }
         });
@@ -91,12 +108,12 @@
     function enhance(form) {
         var tried = false;
         preview(form);
-        form.addEventListener('input', function () { preview(form); if (tried) { checkDates(form); } });
-        form.addEventListener('change', function () { preview(form); if (tried) { checkDates(form); } });
+        form.addEventListener('input', function () { preview(form); if (tried) { checkAll(form); } });
+        form.addEventListener('change', function () { preview(form); if (tried) { checkAll(form); } });
         // forms.js runs first: when it finds an error it stops the event, so this only runs on an otherwise valid form.
         form.addEventListener('submit', function (event) {
             tried = true;
-            var first = checkDates(form);
+            var first = checkAll(form);
             if (first) {
                 event.preventDefault();
                 first.focus();
