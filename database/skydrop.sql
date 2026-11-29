@@ -120,14 +120,15 @@ INSERT IGNORE INTO users (id, username, email, password, role, full_name, phone,
 (12, 'owner12', 'owner12@skydrop.test', '$2y$10$CEf2IyxlyZA4L5IhNZy.buVfkQPR/.hJM/SDAdXUdi3gubsHeaCp.', 'shop_owner', 'Owner of Pharmacie Carthage', NULL, 1, '2026-10-10 09:00:00'),
 (13, 'owner13', 'owner13@skydrop.test', '$2y$10$CEf2IyxlyZA4L5IhNZy.buVfkQPR/.hJM/SDAdXUdi3gubsHeaCp.', 'shop_owner', 'Owner of Primeur Ariana', NULL, 1, '2026-10-10 09:00:00');
 
--- Ads and placements (S5 Karim): four placements, then one demo ad for each status (advertiser 4, and owner 7 who
+-- Ads and placements (S5 Karim): five placements, then one demo ad for each status (advertiser 4, and owner 7 who
 -- advertises the bakery). The dates follow the day of the install, so ads 1 and 7 are always shown now.
 -- Views and clicks are test data (statistics are simulated); the demo ads have no image (no image in the repository).
 INSERT IGNORE INTO ad_placements (id, name, description, price_per_day, max_ads, is_active, created_at) VALUES
 (1, 'Home banner',    'Ads under the search box of the home page.',        12.000, 3, 1, '2026-11-01 09:00:00'),
 (2, 'Search results', 'Ads above the products found by a search.',          8.000, 3, 1, '2026-11-01 09:00:00'),
 (3, 'Product page',   'Ads beside the details of a product.',              10.000, 2, 1, '2026-11-01 09:00:00'),
-(4, 'Sidebar',        'Small ads in the side column of the shop pages.',    5.000, 4, 1, '2026-11-01 09:00:00');
+(4, 'Sidebar',        'Small ads in the side column of the shop pages.',    5.000, 4, 1, '2026-11-01 09:00:00'),
+(5, 'Home discovery', 'Mosaic under the shops of the home page: ads of the visitor''s governorate first, then others in random order.', 6.000, 10, 1, '2026-11-01 09:00:00');
 
 INSERT IGNORE INTO ads (id, advertiser_id, placement_id, title, description, image, link, area, duration_days, starts_at, ends_at,
     total_price, status, review_note, payment_status, payment_method, payment_ref, paid_at, views, clicks, created_at) VALUES
