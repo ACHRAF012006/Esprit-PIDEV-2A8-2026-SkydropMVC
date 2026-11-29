@@ -16,6 +16,12 @@ final class AdController extends Controller
 {
     /** Id of the demo placement "Home banner" (database/skydrop.sql). */
     public const HOME_BANNER = 1;
+    /** Id of the demo placement "Home discovery": the mosaic of ads under the shop blocks of the home page. */
+    public const HOME_DISCOVERY = 5;
+    /** At most this many ads in the mosaic, so that the ads never take more room than the shop itself. */
+    public const DISCOVERY_SIZE = 6;
+    /** At most this many ads of the visitor's governorate at the top of the mosaic. */
+    public const DISCOVERY_NEAR = 2;
 
     /** Folder of the uploaded ad images (not in git: uploads/ads/.gitignore). */
     public const IMAGE_DIR = 'uploads/ads';
@@ -130,6 +136,36 @@ final class AdController extends Controller
             $this->count('views', $ad);
         }
         return $ads;
+    }
+
+    /**
+     * For views/front/ads-discover.php (slot "home", under the shop blocks): the mosaic of the placement "Home discovery".
+     * First at most DISCOVERY_NEAR ads of the visitor's governorate ('near'), then other active ads of the whole country
+     * in a new random order on every visit ('others'), DISCOVERY_SIZE ads in all. Showing them counts one view for each.
+     * The SQL only filters (active, paid, available placement, today in the dates); ORDER BY RAND() gives the random order.
+     */
+    public function discovery(): array
+    {
+        $this->refreshStatuses();
+        $area = $this->currentArea();
+        $stmt = $this->db->prepare(self::SELECT . " WHERE a.placement_id = :placement AND a.status = 'active'
+            AND a.payment_status = 'paid' AND p.is_active = 1 AND CURDATE() BETWEEN a.starts_at AND a.ends_at
+            ORDER BY RAND() LIMIT 30");
+        $stmt->execute(['placement' => self::HOME_DISCOVERY]);
+        $near = [];
+        $others = [];
+        foreach (array_map([AdModel::class, 'fromArray'], $stmt->fetchAll()) as $ad) {
+            if ($area !== '' && $ad->getArea() === $area && count($near) < self::DISCOVERY_NEAR) {
+                $near[] = $ad;
+            } else {
+                $others[] = $ad;
+            }
+        }
+        $others = array_slice($others, 0, self::DISCOVERY_SIZE - count($near));
+        foreach (array_merge($near, $others) as $ad) {
+            $this->count('views', $ad);
+        }
+        return ['near' => $near, 'others' => $others, 'area' => $area];
     }
 
     /** GET index.php?page=ad-click&id=5: counts a click, then opens the link of the ad (only an active ad with a link). */
