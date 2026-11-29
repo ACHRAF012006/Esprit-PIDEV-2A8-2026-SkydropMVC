@@ -43,7 +43,5 @@ $banner = (new AdController())->homeBanner();
                 </div>
             <?php endforeach; ?>
         </div>
-    <?php else : ?>
-        <p class="ds-muted small mt-2 mb-0">No offer for this area right now.</p>
     <?php endif; ?>
 </div>

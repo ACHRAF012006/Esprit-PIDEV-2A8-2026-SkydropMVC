@@ -91,6 +91,7 @@ return [
             'admin-dashboard' => ['admin/ad-approvals'],
             'owner-dashboard' => ['owner/ad-tile'],
             'profile' => ['front/ad-area'],
+            'home' => ['front/ads-discover'],
         ],
     ],
 ];
