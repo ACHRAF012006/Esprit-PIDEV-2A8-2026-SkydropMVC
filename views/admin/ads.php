@@ -1,17 +1,20 @@
 <?php
 /**
  * S5 Karim - Administrator: every ad (JOIN placements for the placement, JOIN users for the advertiser). Only the page content.
- * Variables: $ads (AdModel[]), $status (filter, '' = all), $statuses [key => label], $counts [key => number of ads].
+ * Variables: $ads (AdModel[]), $status and $payment (filters, '' = all), $statuses [key => label], $counts [key => number of ads].
  */
 $pageTitle = 'Ads';
 require VIEW_PATH . '/partials/back-title.php';
 require View::file('partials/user-ui');
-$tags = ['pending' => 'bg-orange-50 text-orange-600', 'approved' => 'bg-green-50 text-green-600', 'rejected' => 'bg-red-50 text-red-600'];
+require View::file('partials/ad-tags');
 ?>
 <div class="<?= $ui['card'] ?>">
   <div class="flex flex-wrap items-center justify-between gap-3 px-5 py-4 sm:px-6">
     <h3 class="text-lg font-semibold text-gray-800 dark:text-white/90"><?= count($ads) ?> ad<?= count($ads) === 1 ? '' : 's' ?></h3>
-    <a class="<?= $ui['outline'] ?>" href="<?= e(route('admin-placements')) ?>"><i class="bi bi-layout-text-window" aria-hidden="true"></i> Placements</a>
+    <div class="flex flex-wrap items-center gap-3">
+      <a class="<?= $ui['outline'] ?>" href="<?= e(route('admin-ad-stats')) ?>"><i class="bi bi-bar-chart" aria-hidden="true"></i> Statistics</a>
+      <a class="<?= $ui['outline'] ?>" href="<?= e(route('admin-placements')) ?>"><i class="bi bi-layout-text-window" aria-hidden="true"></i> Placements</a>
+    </div>
   </div>
   <form method="get" action="<?= e(route('admin-ads')) ?>" class="flex flex-wrap items-end gap-3 border-t border-gray-100 px-5 py-4 sm:px-6 dark:border-white/5">
     <input type="hidden" name="page" value="admin-ads">
@@ -24,9 +27,17 @@ $tags = ['pending' => 'bg-orange-50 text-orange-600', 'approved' => 'bg-green-50
         <?php endforeach; ?>
       </select>
     </div>
+    <div>
+      <label class="<?= $ui['label'] ?>" for="adPayment">Payment</label>
+      <select class="<?= $ui['input'] ?>" id="adPayment" name="payment">
+        <option value="">Paid and unpaid</option>
+        <option value="paid" <?= $payment === 'paid' ? 'selected' : '' ?>>Paid</option>
+        <option value="unpaid" <?= $payment === 'unpaid' ? 'selected' : '' ?>>Unpaid</option>
+      </select>
+    </div>
     <button type="submit" class="<?= $ui['outline'] ?>">Filter</button>
-    <?php if ($status !== '') : ?>
-      <a class="sky-link text-sm font-medium" href="<?= e(route('admin-ads')) ?>">Clear the filter</a>
+    <?php if ($status !== '' || $payment !== '') : ?>
+      <a class="sky-link text-sm font-medium" href="<?= e(route('admin-ads')) ?>">Clear the filters</a>
     <?php endif; ?>
   </form>
   <div class="max-w-full overflow-x-auto">
@@ -34,40 +45,49 @@ $tags = ['pending' => 'bg-orange-50 text-orange-600', 'approved' => 'bg-green-50
       <thead class="border-y border-gray-100 dark:border-white/5">
         <tr>
           <th class="<?= $ui['th'] ?>">Ad</th>
-          <th class="<?= $ui['th'] ?>">Placement</th>
-          <th class="<?= $ui['th'] ?>">Dates</th>
+          <th class="<?= $ui['th'] ?>">Placement and area</th>
+          <th class="<?= $ui['th'] ?>">Duration and dates</th>
           <th class="<?= $ui['th'] ?>">Price</th>
           <th class="<?= $ui['th'] ?>">Status</th>
+          <th class="<?= $ui['th'] ?>">Views / clicks</th>
           <th class="<?= $ui['th'] ?>">Actions</th>
         </tr>
       </thead>
       <tbody class="divide-y divide-gray-100 dark:divide-white/5">
         <?php if (!$ads) : ?>
-          <tr><td colspan="6" class="px-5 py-6 text-center text-sm text-gray-500 sm:px-6 dark:text-gray-400">No ad has this status.</td></tr>
+          <tr><td colspan="7" class="px-5 py-6 text-center text-sm text-gray-500 sm:px-6 dark:text-gray-400">No ad matches these filters.</td></tr>
         <?php endif; ?>
         <?php foreach ($ads as $ad) : ?>
           <tr>
             <td class="px-5 py-4 text-start sm:px-6">
-              <a class="<?= $ui['strong'] ?> sky-link" href="<?= e(route('admin-ad', ['id' => $ad->getId()])) ?>"><?= e($ad->getTitle()) ?></a>
-              <span class="<?= $ui['small'] ?>">by <?= e($ad->getAdvertiserName()) ?></span>
-            </td>
-            <td class="<?= $ui['td'] ?>"><?= e($ad->getPlacementName()) ?></td>
-            <td class="<?= $ui['td'] ?> whitespace-nowrap">
-              <?= e($ad->getStartsAt()) ?> to <?= e($ad->getEndsAt()) ?>
-              <span class="<?= $ui['small'] ?>"><?= (int) $ad->getDays() ?> day<?= $ad->getDays() === 1 ? '' : 's' ?><?= $ad->isRunning() ? ', shown now' : '' ?></span>
-            </td>
-            <td class="<?= $ui['td'] ?> whitespace-nowrap"><?= e(number_format($ad->getTotalPrice(), 3)) ?> TND</td>
-            <td class="px-5 py-4 text-start sm:px-6">
-              <span class="<?= $ui['badge'] ?> <?= $tags[$ad->getStatus()] ?? '' ?>"><?= e($ad->getStatusLabel()) ?></span>
-            </td>
-            <td class="<?= $ui['td'] ?>">
-              <div class="flex flex-wrap items-center gap-3">
-                <a class="sky-link text-sm font-medium" href="<?= e(route('admin-ad', ['id' => $ad->getId()])) ?>"><?= $ad->getStatus() === 'pending' ? 'Review' : 'View' ?></a>
-                <form method="post" action="<?= e(route('admin-ad-delete', ['id' => $ad->getId()])) ?>">
-                  <?= csrf_field() ?>
-                  <button type="submit" class="sky-link text-sm font-medium" data-confirm="Delete the ad &quot;<?= e($ad->getTitle()) ?>&quot;? This cannot be undone.">Delete</button>
-                </form>
+              <div class="flex items-center gap-3">
+                <?php if ($ad->getImage() !== null) : ?>
+                  <img class="ads-thumb" src="<?= e(url(AdController::IMAGE_DIR . '/' . $ad->getImage())) ?>" alt="">
+                <?php else : ?>
+                  <span class="ads-thumb ads-thumb-empty" aria-hidden="true"><i class="bi bi-image"></i></span>
+                <?php endif; ?>
+                <span>
+                  <a class="<?= $ui['strong'] ?> sky-link" href="<?= e(route('admin-ad', ['id' => $ad->getId()])) ?>"><?= e($ad->getTitle()) ?></a>
+                  <span class="<?= $ui['small'] ?>">by <?= e($ad->getAdvertiserName()) ?></span>
+                </span>
               </div>
+            </td>
+            <td class="<?= $ui['td'] ?>"><?= e($ad->getPlacementName()) ?><span class="<?= $ui['small'] ?>"><?= e($ad->getArea()) ?></span></td>
+            <td class="<?= $ui['td'] ?> whitespace-nowrap">
+              <?= (int) $ad->getDurationDays() ?> days
+              <span class="<?= $ui['small'] ?>"><?= e($ad->getStartsAt()) ?> to <?= e($ad->getEndsAt()) ?></span>
+            </td>
+            <td class="<?= $ui['td'] ?> whitespace-nowrap">
+              <?= e(number_format($ad->getTotalPrice(), 3)) ?> TND
+              <span class="<?= $ui['small'] ?>"><?= $ad->isPaid() ? 'Paid' : 'Unpaid' ?></span>
+            </td>
+            <td class="px-5 py-4 text-start sm:px-6">
+              <span class="<?= $ui['badge'] ?> <?= $adTags[$ad->getStatus()] ?? '' ?>"><?= e($ad->getStatusLabel()) ?></span>
+            </td>
+            <td class="<?= $ui['td'] ?> whitespace-nowrap"><?= (int) $ad->getViews() ?> / <?= (int) $ad->getClicks() ?>
+              <span class="<?= $ui['small'] ?>"><?= e(number_format($ad->getCtr(), 1)) ?> %</span></td>
+            <td class="<?= $ui['td'] ?>">
+              <a class="sky-link text-sm font-medium" href="<?= e(route('admin-ad', ['id' => $ad->getId()])) ?>"><?= $ad->getStatus() === 'pending' ? 'Review' : 'Manage' ?></a>
             </td>
           </tr>
         <?php endforeach; ?>
