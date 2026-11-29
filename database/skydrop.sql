@@ -39,7 +39,7 @@ CREATE TABLE IF NOT EXISTS login_attempts (
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- Ads and placements (S5 Karim)
--- A placement is a place of the site where text ads are shown (home banner, search results), with its price per day
+-- A placement is a place of the site where ads are shown (home banner, search results, product page, sidebar), with its price per day
 -- and the number of ads shown there at the same time (max_ads).
 CREATE TABLE IF NOT EXISTS ad_placements (
     id            INT UNSIGNED  NOT NULL AUTO_INCREMENT,
@@ -53,26 +53,49 @@ CREATE TABLE IF NOT EXISTS ad_placements (
     UNIQUE KEY uq_ad_placements_name (name)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
--- A text ad of an advertiser (or shop owner) on one placement, between two dates. total_price is computed by the server
--- (days x price_per_day). An administrator approves or rejects it; a rejected ad keeps the reason in review_note.
+-- An ad of an advertiser (or shop owner) on one placement (one placement -> many ads), in one area, for 7, 15 or 30 days.
+-- total_price is computed by the server (duration_days x price_per_day). image is the file name in uploads/ads/.
+-- status: pending (waiting for the administrator), approved (accepted, not shown yet), active (shown now: approved, paid
+-- and today between its dates), rejected, expired (its last day is over), suspended (stopped by the administrator).
+-- review_note holds the reason of a rejection or a suspension. The payment is simulated (payment_ref "SIM-...").
+-- views and clicks are counted when the ad is shown on the site and when a visitor opens its link.
 CREATE TABLE IF NOT EXISTS ads (
-    id            INT UNSIGNED  NOT NULL AUTO_INCREMENT,
-    advertiser_id INT UNSIGNED  NOT NULL,
-    placement_id  INT UNSIGNED  NOT NULL,
-    title         VARCHAR(80)   NOT NULL,
-    body          VARCHAR(300)  NOT NULL,
-    link          VARCHAR(255)  NULL,
-    starts_at     DATE          NOT NULL,
-    ends_at       DATE          NOT NULL,
-    total_price   DECIMAL(10,3) NOT NULL,
-    status        ENUM('pending', 'approved', 'rejected') NOT NULL DEFAULT 'pending',
-    review_note   VARCHAR(255)  NULL,
-    created_at    TIMESTAMP     NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    id             INT UNSIGNED  NOT NULL AUTO_INCREMENT,
+    advertiser_id  INT UNSIGNED  NOT NULL,
+    placement_id   INT UNSIGNED  NOT NULL,
+    title          VARCHAR(80)   NOT NULL,
+    description    VARCHAR(300)  NOT NULL,
+    image          VARCHAR(100)  NULL,
+    link           VARCHAR(255)  NULL,
+    area           VARCHAR(40)   NOT NULL DEFAULT 'All Tunisia',
+    duration_days  TINYINT UNSIGNED NOT NULL,
+    starts_at      DATE          NOT NULL,
+    ends_at        DATE          NOT NULL,
+    total_price    DECIMAL(10,3) NOT NULL,
+    status         ENUM('pending', 'approved', 'active', 'rejected', 'expired', 'suspended') NOT NULL DEFAULT 'pending',
+    review_note    VARCHAR(255)  NULL,
+    payment_status ENUM('unpaid', 'paid') NOT NULL DEFAULT 'unpaid',
+    payment_method VARCHAR(20)   NULL,
+    payment_ref    VARCHAR(20)   NULL,
+    paid_at        DATETIME      NULL,
+    views          INT UNSIGNED  NOT NULL DEFAULT 0,
+    clicks         INT UNSIGNED  NOT NULL DEFAULT 0,
+    created_at     TIMESTAMP     NOT NULL DEFAULT CURRENT_TIMESTAMP,
     PRIMARY KEY (id),
     KEY idx_ads_advertiser (advertiser_id),
     KEY idx_ads_placement_running (placement_id, status, starts_at, ends_at),
     CONSTRAINT fk_ads_advertiser FOREIGN KEY (advertiser_id) REFERENCES users (id) ON DELETE RESTRICT,
     CONSTRAINT fk_ads_placement FOREIGN KEY (placement_id) REFERENCES ad_placements (id) ON DELETE RESTRICT
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- The governorate where a signed-in user lives, chosen on the home page or the profile (one row per user), so that the
+-- site shows the ads of their area. A table of the Ads module: the users table of the User module is not changed.
+CREATE TABLE IF NOT EXISTS user_areas (
+    user_id    INT UNSIGNED NOT NULL,
+    area       VARCHAR(40)  NOT NULL,
+    updated_at TIMESTAMP    NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+    PRIMARY KEY (user_id),
+    CONSTRAINT fk_user_areas_user FOREIGN KEY (user_id) REFERENCES users (id) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- ============================================================
@@ -97,17 +120,37 @@ INSERT IGNORE INTO users (id, username, email, password, role, full_name, phone,
 (12, 'owner12', 'owner12@skydrop.test', '$2y$10$CEf2IyxlyZA4L5IhNZy.buVfkQPR/.hJM/SDAdXUdi3gubsHeaCp.', 'shop_owner', 'Owner of Pharmacie Carthage', NULL, 1, '2026-10-10 09:00:00'),
 (13, 'owner13', 'owner13@skydrop.test', '$2y$10$CEf2IyxlyZA4L5IhNZy.buVfkQPR/.hJM/SDAdXUdi3gubsHeaCp.', 'shop_owner', 'Owner of Primeur Ariana', NULL, 1, '2026-10-10 09:00:00');
 
--- Ads and placements (S5 Karim): two placements, then three ads of the demo advertiser (id 4).
--- The ad dates follow the day of the install, so ad 1 is always running now.
+-- Ads and placements (S5 Karim): four placements, then one demo ad for each status (advertiser 4, and owner 7 who
+-- advertises the bakery). The dates follow the day of the install, so ads 1 and 7 are always shown now.
+-- Views and clicks are test data (statistics are simulated); the demo ads have no image (no image in the repository).
 INSERT IGNORE INTO ad_placements (id, name, description, price_per_day, max_ads, is_active, created_at) VALUES
-(1, 'Home banner',    'Text ads under the search box of the home page.', 12.000, 2, 1, '2026-11-01 09:00:00'),
-(2, 'Search results', 'Text ads above the products found by a search.',    8.000, 3, 1, '2026-11-01 09:00:00');
+(1, 'Home banner',    'Ads under the search box of the home page.',        12.000, 3, 1, '2026-11-01 09:00:00'),
+(2, 'Search results', 'Ads above the products found by a search.',          8.000, 3, 1, '2026-11-01 09:00:00'),
+(3, 'Product page',   'Ads beside the details of a product.',              10.000, 2, 1, '2026-11-01 09:00:00'),
+(4, 'Sidebar',        'Small ads in the side column of the shop pages.',    5.000, 4, 1, '2026-11-01 09:00:00');
 
-INSERT IGNORE INTO ads (id, advertiser_id, placement_id, title, body, link, starts_at, ends_at, total_price, status, review_note, created_at) VALUES
-(1, 4, 1, 'Fresh bread every morning', 'Boulangerie Ennasr bakes bread, croissants and cakes from 6 am. Order before 9 am and pick it up warm.',
-    'https://boulangerie-ennasr.skydrop.test', CURDATE() - INTERVAL 3 DAY, CURDATE() + INTERVAL 20 DAY, 288.000, 'approved', NULL, '2026-11-20 10:00:00'),
+INSERT IGNORE INTO ads (id, advertiser_id, placement_id, title, description, image, link, area, duration_days, starts_at, ends_at,
+    total_price, status, review_note, payment_status, payment_method, payment_ref, paid_at, views, clicks, created_at) VALUES
+(1, 4, 1, 'Pizza Napoli: two pizzas for the price of one', 'Every Tuesday, the second pizza is free at Pizza Napoli, Lafayette. Order on SKYDROP and pick it up hot.',
+    NULL, 'https://pizza-napoli.skydrop.test', 'Tunis', 30, CURDATE() - INTERVAL 10 DAY, CURDATE() + INTERVAL 19 DAY,
+    360.000, 'active', NULL, 'paid', 'card', 'SIM-7Q2K9D4M', NOW() - INTERVAL 11 DAY, 500, 45, NOW() - INTERVAL 12 DAY),
 (2, 4, 1, 'Winter school supplies', 'Notebooks, pens and school bags for the second term at Librairie du Lac. Ten percent off the full list.',
-    NULL, CURDATE() + INTERVAL 5 DAY, CURDATE() + INTERVAL 14 DAY, 120.000, 'pending', NULL, '2026-11-25 15:30:00'),
+    NULL, NULL, 'Ariana', 15, CURDATE() + INTERVAL 5 DAY, CURDATE() + INTERVAL 19 DAY,
+    180.000, 'pending', NULL, 'unpaid', NULL, NULL, NULL, 0, 0, NOW() - INTERVAL 2 DAY),
 (3, 4, 2, 'Best prices in Tunisia', 'The cheapest phones of the whole country, guaranteed, with free delivery everywhere today only.',
-    'https://tech-corner.skydrop.test', CURDATE() + INTERVAL 2 DAY, CURDATE() + INTERVAL 8 DAY, 56.000, 'rejected',
-    'The text promises prices and a free delivery that the shop cannot prove. Write the real offer and send a new ad.', '2026-11-22 09:15:00');
+    NULL, 'https://tech-corner.skydrop.test', 'All Tunisia', 7, CURDATE() + INTERVAL 2 DAY, CURDATE() + INTERVAL 8 DAY,
+    56.000, 'rejected', 'The text promises prices and a free delivery that the shop cannot prove. Write the real offer and send it again.',
+    'unpaid', NULL, NULL, NULL, 0, 0, NOW() - INTERVAL 5 DAY),
+(4, 4, 4, 'Family pizza menu', 'One large pizza, two drinks and a dessert for 29 TND at Pizza Napoli, every evening.',
+    NULL, 'https://pizza-napoli.skydrop.test', 'Ariana', 7, CURDATE() + INTERVAL 1 DAY, CURDATE() + INTERVAL 7 DAY,
+    35.000, 'approved', NULL, 'unpaid', NULL, NULL, NULL, 0, 0, NOW() - INTERVAL 3 DAY),
+(5, 4, 1, 'Summer ice creams', 'Twelve flavours made every morning at Pizza Napoli Sousse. The second cone is half price.',
+    NULL, NULL, 'Sousse', 15, CURDATE() - INTERVAL 40 DAY, CURDATE() - INTERVAL 26 DAY,
+    180.000, 'expired', NULL, 'paid', 'd17', 'SIM-3H8P1X6T', NOW() - INTERVAL 42 DAY, 820, 61, NOW() - INTERVAL 43 DAY),
+(6, 4, 3, 'Phone repair in one hour', 'Screens and batteries changed in one hour at Tech Corner Sfax, with a three-month guarantee.',
+    NULL, 'https://tech-corner.skydrop.test', 'Sfax', 15, CURDATE() - INTERVAL 2 DAY, CURDATE() + INTERVAL 12 DAY,
+    150.000, 'suspended', 'Customers report that the shop is closed this week. The ad is stopped until the shop opens again.',
+    'paid', 'transfer', 'SIM-9B5N2R7C', NOW() - INTERVAL 4 DAY, 120, 4, NOW() - INTERVAL 5 DAY),
+(7, 7, 1, 'Croissants warm from 6 am', 'Boulangerie Ennasr bakes bread, croissants and cakes every morning. Order before 9 am and pick them up warm.',
+    NULL, 'https://boulangerie-ennasr.skydrop.test', 'All Tunisia', 7, CURDATE() - INTERVAL 1 DAY, CURDATE() + INTERVAL 5 DAY,
+    84.000, 'active', NULL, 'paid', 'card', 'SIM-4K7W8E2J', NOW() - INTERVAL 2 DAY, 140, 9, NOW() - INTERVAL 3 DAY);
