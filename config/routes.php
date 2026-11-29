@@ -47,14 +47,27 @@ return [
     'ad' => [
         'label' => 'Ads',
         'routes' => [
+            // Front office: the link of an ad (counts a click, then opens the advertiser's page).
+            ['GET', '/ads/{id}/click', [AdController::class, 'click'], 'ad-click'],
+            // Front office: "Where do you live?" (the governorate decides which ads are shown).
+            ['POST', '/ads/area', [AdController::class, 'saveArea'], 'ad-area'],
+            // The advertiser's space (fixed paths before /owner/ads/{id}).
             ['GET', '/owner/ads', [OwnerAdController::class, 'index'], 'owner-ads'],
+            ['GET', '/owner/ads/stats', [OwnerAdController::class, 'stats'], 'owner-ad-stats'],
             ['GET', '/owner/ads/form', [OwnerAdController::class, 'form'], 'owner-ad-form'],
             ['POST', '/owner/ads/form', [OwnerAdController::class, 'save'], 'owner-ad-form'],
+            ['GET', '/owner/ads/{id}', [OwnerAdController::class, 'show'], 'owner-ad'],
+            ['GET', '/owner/ads/{id}/pay', [OwnerAdController::class, 'payForm'], 'owner-ad-pay'],
+            ['POST', '/owner/ads/{id}/pay', [OwnerAdController::class, 'pay'], 'owner-ad-pay'],
             ['POST', '/owner/ads/{id}/delete', [OwnerAdController::class, 'delete'], 'owner-ad-delete'],
+            // Administrator.
             ['GET', '/admin/ads', [AdminAdController::class, 'index'], 'admin-ads'],
+            ['GET', '/admin/ads/stats', [AdminAdController::class, 'stats'], 'admin-ad-stats'],
             ['GET', '/admin/ads/{id}', [AdminAdController::class, 'show'], 'admin-ad'],
             ['POST', '/admin/ads/{id}/approve', [AdminAdController::class, 'approve'], 'admin-ad-approve'],
             ['POST', '/admin/ads/{id}/reject', [AdminAdController::class, 'reject'], 'admin-ad-reject'],
+            ['POST', '/admin/ads/{id}/suspend', [AdminAdController::class, 'suspend'], 'admin-ad-suspend'],
+            ['POST', '/admin/ads/{id}/activate', [AdminAdController::class, 'activate'], 'admin-ad-activate'],
             ['POST', '/admin/ads/{id}/delete', [AdminAdController::class, 'delete'], 'admin-ad-delete'],
             ['GET', '/admin/placements', [AdminPlacementController::class, 'index'], 'admin-placements'],
             ['GET', '/admin/placements/form', [AdminPlacementController::class, 'form'], 'admin-placement-form'],
@@ -63,12 +76,21 @@ return [
         ],
         'menu' => [
             'front' => [],
-            'owner' => [['owner-ads', 'My ads', 'bi-megaphone', ['advertiser', 'shop_owner']]],
-            'admin' => [['admin-ads', 'Ads', 'bi-megaphone'], ['admin-placements', 'Placements', 'bi-layout-text-window']],
+            'owner' => [
+                ['owner-ads', 'My ads', 'bi-megaphone', ['advertiser', 'shop_owner']],
+                ['owner-ad-stats', 'Ad statistics', 'bi-bar-chart', ['advertiser', 'shop_owner']],
+            ],
+            'admin' => [
+                ['admin-ads', 'Ads', 'bi-megaphone'],
+                ['admin-ad-stats', 'Ad statistics', 'bi-bar-chart'],
+                ['admin-placements', 'Placements', 'bi-layout-text-window'],
+            ],
         ],
         'slots' => [
             'home-top' => ['front/ads-home'],
             'admin-dashboard' => ['admin/ad-approvals'],
+            'owner-dashboard' => ['owner/ad-tile'],
+            'profile' => ['front/ad-area'],
         ],
     ],
 ];
