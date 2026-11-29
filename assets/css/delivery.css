@@ -1,0 +1,14 @@
+/* S6 Hedi - the maps of the delivery part (assets/js/delivery-maps.js). */
+.delivery-map {
+    height: 320px;
+    width: 100%;
+    border: 1px solid #e5e7eb;
+    border-radius: 10px;
+    overflow: hidden;
+}
+.dark .delivery-map {
+    border-color: #374151;
+}
+.delivery-map[hidden] {
+    display: none;
+}
