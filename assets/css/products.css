@@ -1,9 +1,4 @@
-/*
- * S3 Islem - Products and categories: the few rules the shared design system does not have.
- * Loaded only by the product pages ('pageStyles' => ['css/products.css']). Readable in the light and dark themes.
- */
 
-/* A price never breaks over two lines, even on a 375 px phone. */
 .product-price { white-space: nowrap; font-variant-numeric: tabular-nums; }
 
 /* The description keeps the owner's line breaks. */

@@ -43,7 +43,7 @@ return [
         ],
         'slots' => [],
     ],
-    // Products and categories (S3 Islem)
+
     'product' => [
         'label' => 'Products',
         'routes' => [

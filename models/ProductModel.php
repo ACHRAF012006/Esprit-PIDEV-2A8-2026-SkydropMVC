@@ -1,10 +1,5 @@
 <?php
 
-/**
- * S3 Islem - One product of a shop (table products): private attributes, getters / setters and fromArray().
- * categoryName comes from the JOIN categories, shopName and shopStatus from the JOIN shops (Mili's part).
- * No SQL and no logic here: they are in ProductController, OwnerProductController and AdminProductController.
- */
 final class ProductModel
 {
     private int $id = 0;
