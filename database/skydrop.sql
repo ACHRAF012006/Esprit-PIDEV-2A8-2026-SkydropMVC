@@ -54,6 +54,7 @@ CREATE TABLE IF NOT EXISTS shop_plans (
 
 -- shops: one shop per owner (uq_shops_owner), linked to its plan (shops.plan_id -> shop_plans.id).
 -- A new shop is 'pending' and appears in the front office only once an admin approves it.
+-- Its opening hours are in shop_hours (one row per open day).
 CREATE TABLE IF NOT EXISTS shops (
     id          INT UNSIGNED  NOT NULL AUTO_INCREMENT,
     owner_id    INT UNSIGNED  NOT NULL,
@@ -63,8 +64,6 @@ CREATE TABLE IF NOT EXISTS shops (
     address     VARCHAR(160)  NULL,
     phone       VARCHAR(20)   NULL,
     logo        VARCHAR(100)  NULL,
-    opens_at    TIME          NOT NULL,
-    closes_at   TIME          NOT NULL,
     lat         DECIMAL(9,6)  NULL,
     lng         DECIMAL(9,6)  NULL,
     status      ENUM('pending', 'approved', 'rejected') NOT NULL DEFAULT 'pending',
@@ -81,6 +80,23 @@ CREATE TABLE IF NOT EXISTS shops (
 -- logo: file name of the shop's logo in uploads/shops/ (never committed). This line adds the column to a database
 -- installed before the logos existed (MariaDB / XAMPP).
 ALTER TABLE shops ADD COLUMN IF NOT EXISTS logo VARCHAR(100) NULL AFTER phone;
+
+-- shop_hours: the hours of each open day of a shop (one-to-many: shops.id -> shop_hours.shop_id).
+-- day: 1 = Monday ... 7 = Sunday, as WEEKDAY(date) + 1 in MySQL. A day without a row is a closed day.
+-- The rows go with their shop (ON DELETE CASCADE); MariaDB checks the day and that closing is after opening.
+CREATE TABLE IF NOT EXISTS shop_hours (
+    shop_id   INT UNSIGNED     NOT NULL,
+    day       TINYINT UNSIGNED NOT NULL,
+    opens_at  TIME             NOT NULL,
+    closes_at TIME             NOT NULL,
+    PRIMARY KEY (shop_id, day),
+    CONSTRAINT fk_shop_hours_shop FOREIGN KEY (shop_id) REFERENCES shops (id) ON DELETE CASCADE,
+    CONSTRAINT chk_shop_hours_day CHECK (day BETWEEN 1 AND 7),
+    CONSTRAINT chk_shop_hours_order CHECK (closes_at > opens_at)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- The hours used to be one opens_at / closes_at for every day: this removes them from a database installed before.
+ALTER TABLE shops DROP COLUMN IF EXISTS opens_at, DROP COLUMN IF EXISTS closes_at;
 
 -- ============================================================
 -- DEMO DATA
@@ -111,6 +127,13 @@ INSERT IGNORE INTO shop_plans (id, name, monthly_price, rank_weight, max_product
 (2, 'Gold',     29.000, 2, 100, 1, '2026-10-01 09:00:00'),
 (3, 'Platinum', 59.000, 3, 500, 1, '2026-10-01 09:00:00');
 
-INSERT IGNORE INTO shops (id, owner_id, plan_id, name, description, address, phone, opens_at, closes_at, lat, lng, status, review_note, created_at) VALUES
-(1, 2,  2, 'Epicerie Lac',          'Groceries, dairy and fresh bread every morning.', 'Rue du Lac Leman, Les Berges du Lac, Tunis', '71123456', '07:30:00', '21:00:00', 36.838100, 10.242000, 'approved', NULL, '2026-10-12 11:00:00'),
-(2, 5,  1, 'Boulangerie Nour',      'Traditional bread and pastries.', 'Avenue de la Liberte, Tunis', '71654321', '06:00:00', '20:00:00', 36.806500, 10.181500, 'pending', NULL, '2026-10-20 14:30:00');
+INSERT IGNORE INTO shops (id, owner_id, plan_id, name, description, address, phone, lat, lng, status, review_note, created_at) VALUES
+(1, 2,  2, 'Epicerie Lac',          'Groceries, dairy and fresh bread every morning.', 'Rue du Lac Leman, Les Berges du Lac, Tunis', '71123456', 36.838100, 10.242000, 'approved', NULL, '2026-10-12 11:00:00'),
+(2, 5,  1, 'Boulangerie Nour',      'Traditional bread and pastries.', 'Avenue de la Liberte, Tunis', '71654321', 36.806500, 10.181500, 'pending', NULL, '2026-10-20 14:30:00');
+
+-- Epicerie Lac: Monday to Saturday 07:30-21:00, Sunday morning only. Boulangerie Nour: closed on Monday.
+INSERT IGNORE INTO shop_hours (shop_id, day, opens_at, closes_at) VALUES
+(1, 1, '07:30:00', '21:00:00'), (1, 2, '07:30:00', '21:00:00'), (1, 3, '07:30:00', '21:00:00'), (1, 4, '07:30:00', '21:00:00'),
+(1, 5, '07:30:00', '21:00:00'), (1, 6, '07:30:00', '21:00:00'), (1, 7, '08:00:00', '13:00:00'),
+(2, 2, '06:00:00', '20:00:00'), (2, 3, '06:00:00', '20:00:00'), (2, 4, '06:00:00', '20:00:00'),
+(2, 5, '06:00:00', '20:00:00'), (2, 6, '06:00:00', '20:00:00'), (2, 7, '06:00:00', '14:00:00');
