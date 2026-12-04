@@ -51,8 +51,18 @@ $statusClass = [
         <?php foreach ($shops as $shop) : ?>
           <tr class="transition hover:bg-gray-50/50 dark:hover:bg-white/2">
             <td class="px-5 py-4 text-start sm:px-6">
-              <a class="<?= e((string) ($ui['strong'])) ?> sky-link" href="<?= e(route('admin-shop', ['id' => $shop->getId()])) ?>"><?= e($shop->getName()) ?></a>
-              <span class="<?= e((string) ($ui['small'])) ?>"><?= e($shop->getAddress()) ?></span>
+              <div class="flex items-center gap-3">
+                <?php if ($shop->getLogo() !== null) : ?>
+                  <img class="size-10 shrink-0 rounded-lg border border-gray-200 bg-white object-contain p-1 dark:border-gray-800"
+                       src="<?= e(url(ShopController::LOGO_DIR . '/' . $shop->getLogo())) ?>" alt="">
+                <?php else : ?>
+                  <span class="size-10 shrink-0 rounded-lg border border-gray-200 dark:border-gray-800" title="No logo yet"></span>
+                <?php endif; ?>
+                <div>
+                  <a class="<?= e((string) ($ui['strong'])) ?> sky-link" href="<?= e(route('admin-shop', ['id' => $shop->getId()])) ?>"><?= e($shop->getName()) ?></a>
+                  <span class="<?= e((string) ($ui['small'])) ?>"><?= e($shop->getAddress()) ?></span>
+                </div>
+              </div>
             </td>
             <td class="<?= e((string) ($ui['td'])) ?>">@<?= e($shop->getOwnerUsername()) ?></td>
             <td class="<?= e((string) ($ui['td'])) ?>"><?= e($shop->getPlanName()) ?></td>

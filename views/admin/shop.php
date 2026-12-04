@@ -1,6 +1,6 @@
 <?php
 /**
- * S2 Mili - Administrator: one shop, its owner and plan, then approve, reject (with a review note) and delete.
+ * S2 Mili - Administrator: one shop with its logo, its owner and plan, then approve, reject (with a review note) and delete.
  * Only the page content. Variables: $shop (ShopModel), $errors (review_note), $old (review_note typed before).
  */
 $pageTitle = $shop->getName();
@@ -16,9 +16,17 @@ $textarea = str_replace('h-11', 'h-auto', $field('review_note'));
 <div class="grid grid-cols-12 gap-6">
   <div class="<?= e((string) ($ui['card'])) ?> col-span-12 p-5 sm:p-6 xl:col-span-7">
     <div class="flex flex-wrap items-start justify-between gap-3">
-      <div>
-        <h3 class="text-lg font-semibold text-gray-800 dark:text-white/90"><?= e($shop->getName()) ?></h3>
-        <p class="<?= e((string) ($ui['small'])) ?>">Shop #<?= e((string) ((int) $shop->getId())) ?>, created on <?= e(substr($shop->getCreatedAt(), 0, 16)) ?></p>
+      <div class="flex items-center gap-4">
+        <?php if ($shop->getLogo() !== null) : ?>
+          <img class="size-20 shrink-0 rounded-xl border border-gray-200 bg-white object-contain p-2 dark:border-gray-800"
+               src="<?= e(url(ShopController::LOGO_DIR . '/' . $shop->getLogo())) ?>" alt="Logo of <?= e($shop->getName()) ?>">
+        <?php else : ?>
+          <span class="flex size-20 shrink-0 items-center justify-center rounded-xl border border-gray-200 text-center text-xs text-gray-500 dark:border-gray-800 dark:text-gray-400">No logo yet</span>
+        <?php endif; ?>
+        <div>
+          <h3 class="text-lg font-semibold text-gray-800 dark:text-white/90"><?= e($shop->getName()) ?></h3>
+          <p class="<?= e((string) ($ui['small'])) ?>">Shop #<?= e((string) ((int) $shop->getId())) ?>, created on <?= e(substr($shop->getCreatedAt(), 0, 16)) ?></p>
+        </div>
       </div>
       <span class="<?= e((string) ($ui['badge'])) ?> <?= e((string) ($statusClass[$shop->getStatus()] ?? '')) ?>"><?= e($shop->getStatusLabel()) ?></span>
     </div>

@@ -1,6 +1,6 @@
 <?php
 /**
- * S2 Mili - Front office: one approved shop with its plan, hours, phone and a small map (ShopController::show).
+ * S2 Mili - Front office: one approved shop with its logo, plan, hours, phone and a small map (ShopController::show).
  * Only the page content. The map is drawn by assets/js/shops.js from the data- attributes of #shopMap.
  * Phone and position are optional: their rows and the map appear only when the owner gave them.
  * Variables: $shop (ShopModel).
@@ -15,6 +15,9 @@ $hasPosition = $shop->getLat() !== null && $shop->getLng() !== null;
             <div class="col-lg-7">
                 <div class="ds-card">
                     <div class="ds-card-body">
+                        <?php if ($shop->getLogo() !== null) : ?>
+                            <img class="shop-logo shop-logo-lg mb-3" src="<?= e(url(ShopController::LOGO_DIR . '/' . $shop->getLogo())) ?>" alt="Logo of <?= e($shop->getName()) ?>">
+                        <?php endif; ?>
                         <p class="mb-2">
                             <span class="ds-tag"><?= e($shop->getPlanName()) ?> plan</span>
                             <?php if ($shop->isOpenNow()) : ?>

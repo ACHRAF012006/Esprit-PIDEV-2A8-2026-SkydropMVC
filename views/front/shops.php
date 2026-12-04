@@ -34,7 +34,12 @@ require VIEW_PATH . '/partials/page-banner.php';
                     <div class="col-md-6 col-lg-4">
                         <div class="ds-card ds-card-row">
                             <div class="ds-card-body">
-                                <h3 class="ds-card-title"><a href="<?= e(route('shop', ['id' => $shop->getId()])) ?>"><?= e($shop->getName()) ?></a></h3>
+                                <div class="shop-head">
+                                    <?php if ($shop->getLogo() !== null) : ?>
+                                        <img class="shop-logo" src="<?= e(url(ShopController::LOGO_DIR . '/' . $shop->getLogo())) ?>" alt="" loading="lazy">
+                                    <?php endif; ?>
+                                    <h3 class="ds-card-title"><a href="<?= e(route('shop', ['id' => $shop->getId()])) ?>"><?= e($shop->getName()) ?></a></h3>
+                                </div>
                                 <p class="mb-2">
                                     <span class="ds-tag"><?= e($shop->getPlanName()) ?></span>
                                     <?php if ($shop->isOpenNow()) : ?>
