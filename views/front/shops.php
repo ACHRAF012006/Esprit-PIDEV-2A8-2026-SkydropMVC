@@ -1,7 +1,9 @@
 <?php
 /**
  * S2 Mili - Front office: the approved shops, higher plan first (ShopController::index). Only the page content.
- * Variables: $shops (ShopModel[]), $q (search text), $errors (q => message when the search is too long).
+ * "Shops near me" (assets/js/shops.js) sends the browser's position: the list then shows distances, nearest first.
+ * Variables: $shops (ShopModel[]), $q (search text), $near (['lat', 'lng'] or null),
+ * $errors (q => search too long, position => the position could not be read).
  */
 $bannerTitle = 'Shops';
 $bannerLead = 'Local shops approved on SKYDROP. Shops with a higher plan are shown first.';
@@ -14,13 +16,28 @@ require VIEW_PATH . '/partials/page-banner.php';
             <input class="form-control <?= e(isset($errors['q']) ? 'is-invalid' : '') ?>" type="search" id="shopSearch" name="q" value="<?= e($q) ?>" placeholder="Search a shop by name" data-max-length="80">
             <?php if (isset($errors['q'])) : ?><div class="invalid-feedback"><?= e($errors['q']) ?></div><?php endif; ?>
             <button class="btn btn-primary" type="submit">Search</button>
-            <?php if ($q !== '') : ?>
+            <?php if ($q !== '' || $near !== null) : ?>
                 <a class="btn btn-outline" href="<?= e(route('shops')) ?>">Clear</a>
             <?php endif; ?>
         </form>
 
+        <form class="shop-near mb-4" id="shopNearForm" method="get" action="<?= e(route('shops')) ?>">
+            <input type="hidden" name="page" value="shops">
+            <input type="hidden" name="q" value="<?= e(isset($errors['q']) ? '' : $q) ?>">
+            <input type="hidden" name="lat" value="">
+            <input type="hidden" name="lng" value="">
+            <button class="btn btn-outline" type="button" data-near-me data-form="shopNearForm" data-status="shopNearStatus" hidden
+                    data-denied-message="Your browser did not share your position. Allow the location for this site, or search by name.">
+                <i class="bi bi-geo-alt" aria-hidden="true"></i> Shops near me
+            </button>
+            <?php if ($near !== null) : ?>
+                <span class="ds-muted small">Nearest first, from your position. <span class="simulation-badge">Simulation</span> Shop positions are typed by their owners.</span>
+            <?php endif; ?>
+            <p class="ds-field-error mb-0" id="shopNearStatus" role="status" aria-live="polite"><?= e($errors['position'] ?? '') ?></p>
+        </form>
+
         <div class="ds-section-head">
-            <h2 class="h5"><?= e((string) (count($shops))) ?> shop<?= e((string) (count($shops) === 1 ? '' : 's')) ?><?= e($q !== '' && !isset($errors['q']) ? ' for "' . $q . '"' : '') ?></h2>
+            <h2 class="h5"><?= e((string) (count($shops))) ?> shop<?= e((string) (count($shops) === 1 ? '' : 's')) ?><?= e($q !== '' && !isset($errors['q']) ? ' for "' . $q . '"' : '') ?><?= e($near !== null ? ', nearest first' : '') ?></h2>
         </div>
 
         <?php if (!$shops) : ?>
@@ -45,12 +62,17 @@ require VIEW_PATH . '/partials/page-banner.php';
                                     <?php if ($shop->isOpenNow()) : ?>
                                         <span class="ds-tag ds-tag-ok">Open now</span>
                                     <?php endif; ?>
+                                    <?php if ($shop->getDistanceKm() !== null) : ?>
+                                        <span class="ds-tag"><?= e(number_format($shop->getDistanceKm(), 1)) ?> km away</span>
+                                    <?php elseif ($near !== null) : ?>
+                                        <span class="ds-tag">Position not given</span>
+                                    <?php endif; ?>
                                 </p>
                                 <ul class="ds-meta">
                                     <?php if ($shop->getAddress() !== null) : ?>
                                         <li><i class="bi bi-geo-alt" aria-hidden="true"></i><?= e($shop->getAddress()) ?></li>
                                     <?php endif; ?>
-                                    <li><i class="bi bi-clock" aria-hidden="true"></i><?= e(substr($shop->getOpensAt(), 0, 5)) ?> to <?= e(substr($shop->getClosesAt(), 0, 5)) ?></li>
+                                    <li><i class="bi bi-clock" aria-hidden="true"></i><?php if ($shop->getTodayOpensAt() !== null) : ?>Today <?= e(substr($shop->getTodayOpensAt(), 0, 5)) ?> to <?= e(substr((string) $shop->getTodayClosesAt(), 0, 5)) ?><?php else : ?>Closed today<?php endif; ?></li>
                                 </ul>
                             </div>
                             <div class="ds-card-footer">

@@ -3,7 +3,7 @@
  * S2 Mili - Front office: one approved shop with its logo, plan, hours, phone and a small map (ShopController::show).
  * Only the page content. The map is drawn by assets/js/shops.js from the data- attributes of #shopMap.
  * Phone and position are optional: their rows and the map appear only when the owner gave them.
- * Variables: $shop (ShopModel).
+ * Variables: $shop (ShopModel), $hours (ShopHourModel[] keyed by day 1-7; a missing day is closed).
  */
 $bannerTitle = $shop->getName();
 $bannerParents = [['Shops', 'shops']];
@@ -28,7 +28,6 @@ $hasPosition = $shop->getLat() !== null && $shop->getLng() !== null;
                             <p><?= e($shop->getDescription()) ?></p>
                         <?php endif; ?>
                         <dl class="ds-rows mb-0">
-                            <div><dt>Opening hours</dt><dd><?= e(substr($shop->getOpensAt(), 0, 5)) ?> to <?= e(substr($shop->getClosesAt(), 0, 5)) ?>, every day</dd></div>
                             <?php if ($shop->getPhone() !== null) : ?>
                                 <div><dt>Phone</dt><dd><a href="tel:<?= e($shop->getPhone()) ?>"><?= e($shop->getPhone()) ?></a></dd></div>
                             <?php endif; ?>
@@ -36,6 +35,15 @@ $hasPosition = $shop->getLat() !== null && $shop->getLng() !== null;
                                 <div><dt>Address</dt><dd><?= e($shop->getAddress()) ?></dd></div>
                             <?php endif; ?>
                         </dl>
+                        <h2 class="h6 mt-4 mb-2">Opening hours</h2>
+                        <ul class="shop-week">
+                            <?php foreach (ShopHourModel::DAYS as $day => $dayName) : ?>
+                                <li class="<?= e($day === $shop->getToday() ? 'is-today' : '') ?>">
+                                    <span><?= e($dayName) ?><?php if ($day === $shop->getToday()) : ?> <span class="ds-tag">Today</span><?php endif; ?></span>
+                                    <span><?php if (isset($hours[$day])) : ?><?= e(substr($hours[$day]->getOpensAt(), 0, 5)) ?> to <?= e(substr($hours[$day]->getClosesAt(), 0, 5)) ?><?php else : ?>Closed<?php endif; ?></span>
+                                </li>
+                            <?php endforeach; ?>
+                        </ul>
                     </div>
                 </div>
                 <a class="btn btn-outline mt-3" href="<?= e(route('shops')) ?>">Back to the shops</a>

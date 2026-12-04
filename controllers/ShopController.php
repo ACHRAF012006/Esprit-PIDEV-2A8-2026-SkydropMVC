@@ -1,7 +1,8 @@
 <?php
 
 /**
- * S2 Mili - Shops in the front office: the list of approved shops (best plan first) and one shop's page.
+ * S2 Mili - Shops in the front office: the list of approved shops (best plan first, or the nearest first) and one
+ * shop's page with its hours of the week.
  * The SQL is here, in prepared statements; ShopModel only holds the data; the views only display.
  * Other parts read a shop with (new ShopController())->findApproved($id) or ->ofOwner($userId).
  */
@@ -13,13 +14,27 @@ final class ShopController extends Controller
     public const LOGO_DIR = 'uploads/shops';
 
     /**
-     * Columns of a shop with its plan (JOIN shop_plans) and "open now" computed by MySQL from the hours.
-     * closes_at is always after opens_at (rule of the owner form), so a simple comparison is enough.
+     * Columns of a shop with its plan (JOIN shop_plans) and today's hours (LEFT JOIN shop_hours on today's day:
+     * no row = closed today). "Open now" is computed by MySQL; closes_at is always after opens_at (owner form rule
+     * and CHECK of the table), so a simple comparison is enough. WEEKDAY() + 1: 1 = Monday ... 7 = Sunday.
      */
-    public const SELECT = 'SELECT s.*, p.name AS plan_name, p.rank_weight,
-            (CURTIME() >= s.opens_at AND CURTIME() < s.closes_at) AS open_now
+    private const COLUMNS = 'SELECT s.*, p.name AS plan_name, p.rank_weight,
+            WEEKDAY(CURDATE()) + 1 AS today, t.opens_at AS today_opens, t.closes_at AS today_closes,
+            (t.shop_id IS NOT NULL AND CURTIME() >= t.opens_at AND CURTIME() < t.closes_at) AS open_now';
+    private const FROM = '
         FROM shops s
-        JOIN shop_plans p ON p.id = s.plan_id';
+        JOIN shop_plans p ON p.id = s.plan_id
+        LEFT JOIN shop_hours t ON t.shop_id = s.id AND t.day = WEEKDAY(CURDATE()) + 1';
+    public const SELECT = self::COLUMNS . self::FROM;
+
+    /**
+     * Distance in km between the customer (:lat1 = :lat2, :lng1) and the shop, along the Earth (haversine, radius
+     * 6371 km). NULL when the shop has no position. Real prepared statements: each placeholder is used once.
+     */
+    private const DISTANCE = 'ROUND(6371 * 2 * ASIN(SQRT(
+            POWER(SIN(RADIANS(s.lat - :lat1) / 2), 2)
+            + COS(RADIANS(:lat2)) * COS(RADIANS(s.lat)) * POWER(SIN(RADIANS(s.lng - :lng1) / 2), 2)
+        )), 1) AS distance_km';
 
     public function __construct()
     {
@@ -30,18 +45,35 @@ final class ShopController extends Controller
     // PAGES
     // =================================================================================================
 
-    /** GET /shops: approved shops, higher plan weight first, then by name; optional search by name (?q=, at most 80). */
+    /**
+     * GET /shops: approved shops, higher plan weight first, then by name; optional search by name (?q=, at most 80).
+     * "Shops near me" (assets/js/shops.js) adds the browser's position (?lat=&lng=): the list then shows the distance
+     * of each shop and the nearest first. The position is checked here again: both numbers, in range, or none.
+     */
     public function index(): void
     {
-        $v = (new Validator(['q' => is_string($_GET['q'] ?? null) ? $_GET['q'] : '']))->maxLen('q', 80);
+        $input = [];
+        foreach (['q', 'lat', 'lng'] as $key) {
+            $input[$key] = is_string($_GET[$key] ?? null) ? $_GET[$key] : '';
+        }
+        $v = (new Validator($input))->maxLen('q', 80)->decimal('lat', -90, 90)->decimal('lng', -180, 180);
         $errors = $v->errors();
         $q = $v->get('q');
+        $near = null;
+        if (isset($errors['lat']) || isset($errors['lng']) || ($v->get('lat') === '') !== ($v->get('lng') === '')) {
+            unset($errors['lat'], $errors['lng']);
+            $errors['position'] = 'Your position could not be read. Try "Shops near me" again.';
+        } elseif ($v->get('lat') !== '') {
+            $near = ['lat' => (float) $v->get('lat'), 'lng' => (float) $v->get('lng')];
+        }
         $this->render('front/shops', [
             'title' => 'Shops | SKYDROP',
-            'shops' => $this->findApprovedList($errors ? '' : $q),
+            'shops' => $this->findApprovedList(isset($errors['q']) ? '' : $q, $near),
             'q' => $q,
+            'near' => $near,
             'errors' => $errors,
             'pageStyles' => ['css/shops.css'],
+            'pageScripts' => ['js/shops.js'],
         ]);
     }
 
@@ -52,6 +84,7 @@ final class ShopController extends Controller
         $this->render('front/shop', [
             'title' => $shop->getName() . ' | SKYDROP',
             'shop' => $shop,
+            'hours' => $this->hoursOf($shop->getId()),
             'activeMenu' => 'shops',
             'pageStyles' => ['css/shops.css'],
             'pageScripts' => ['js/shops.js'],
@@ -80,6 +113,19 @@ final class ShopController extends Controller
         return $row ? ShopModel::fromArray($row) : null;
     }
 
+    /** @return array<int, ShopHourModel> the open days of a shop, keyed by day number (1 = Monday); a missing day is closed. */
+    public function hoursOf(int $shopId): array
+    {
+        $stmt = $this->db->prepare('SELECT * FROM shop_hours WHERE shop_id = :shop ORDER BY day');
+        $stmt->execute(['shop' => $shopId]);
+        $hours = [];
+        foreach ($stmt->fetchAll() as $row) {
+            $hour = ShopHourModel::fromArray($row);
+            $hours[$hour->getDay()] = $hour;
+        }
+        return $hours;
+    }
+
     /** Removes a logo file from uploads/shops/ (after a new logo or a deleted shop). basename(): never leaves the folder. */
     public static function deleteLogo(?string $logo): void
     {
@@ -89,16 +135,28 @@ final class ShopController extends Controller
         }
     }
 
-    /** @return ShopModel[] approved shops, ordered by plan weight (higher first) then name. */
-    private function findApprovedList(string $search): array
+    /**
+     * @param array{lat: float, lng: float}|null $near the customer's position, or null
+     * @return ShopModel[] approved shops: by plan weight (higher first) then name; with a position, the nearest first
+     *                     (shops without a position at the end).
+     */
+    private function findApprovedList(string $search, ?array $near = null): array
     {
-        $sql = self::SELECT . " WHERE s.status = 'approved'";
         $args = [];
+        if ($near === null) {
+            $sql = self::SELECT;
+            $order = ' ORDER BY p.rank_weight DESC, s.name ASC';
+        } else {
+            $sql = self::COLUMNS . ', ' . self::DISTANCE . self::FROM;
+            $order = ' ORDER BY distance_km IS NULL, distance_km ASC, p.rank_weight DESC, s.name ASC';
+            $args += ['lat1' => $near['lat'], 'lat2' => $near['lat'], 'lng1' => $near['lng']];
+        }
+        $sql .= " WHERE s.status = 'approved'";
         if ($search !== '') {
             $sql .= ' AND s.name LIKE :q';
             $args['q'] = '%' . $search . '%';
         }
-        $stmt = $this->db->prepare($sql . ' ORDER BY p.rank_weight DESC, s.name ASC');
+        $stmt = $this->db->prepare($sql . $order);
         $stmt->execute($args);
         return array_map([ShopModel::class, 'fromArray'], $stmt->fetchAll());
     }

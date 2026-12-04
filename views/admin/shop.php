@@ -1,7 +1,8 @@
 <?php
 /**
  * S2 Mili - Administrator: one shop with its logo, its owner and plan, then approve, reject (with a review note) and delete.
- * Only the page content. Variables: $shop (ShopModel), $errors (review_note), $old (review_note typed before).
+ * Only the page content. Variables: $shop (ShopModel), $hours (ShopHourModel[] keyed by day, a missing day is closed),
+ * $errors (review_note), $old (review_note typed before).
  */
 $pageTitle = $shop->getName();
 require VIEW_PATH . '/partials/back-title.php';
@@ -34,7 +35,11 @@ $textarea = str_replace('h-11', 'h-auto', $field('review_note'));
       <div><dt class="<?= e((string) ($ui['small'])) ?>">Owner</dt><dd class="<?= e((string) ($ui['strong'])) ?>"><a class="sky-link" href="<?= e(route('admin-user', ['id' => $shop->getOwnerId()])) ?>">@<?= e($shop->getOwnerUsername()) ?></a></dd></div>
       <div><dt class="<?= e((string) ($ui['small'])) ?>">Plan</dt><dd class="<?= e((string) ($ui['strong'])) ?>"><?= e($shop->getPlanName()) ?> (weight <?= e((string) ((int) $shop->getRankWeight())) ?>)</dd></div>
       <div><dt class="<?= e((string) ($ui['small'])) ?>">Phone</dt><dd class="<?= e((string) ($ui['strong'])) ?>"><?= e($shop->getPhone() ?? 'Not given') ?></dd></div>
-      <div><dt class="<?= e((string) ($ui['small'])) ?>">Hours</dt><dd class="<?= e((string) ($ui['strong'])) ?>"><?= e(substr($shop->getOpensAt(), 0, 5)) ?> to <?= e(substr($shop->getClosesAt(), 0, 5)) ?></dd></div>
+      <div><dt class="<?= e((string) ($ui['small'])) ?>">Hours</dt><dd class="<?= e((string) ($ui['strong'])) ?>">
+        <?php foreach (ShopHourModel::DAYS as $day => $dayName) : ?>
+          <span class="block"><?= e(substr($dayName, 0, 3)) ?>: <?= e(isset($hours[$day]) ? substr($hours[$day]->getOpensAt(), 0, 5) . ' to ' . substr($hours[$day]->getClosesAt(), 0, 5) : 'Closed') ?></span>
+        <?php endforeach; ?>
+      </dd></div>
       <div><dt class="<?= e((string) ($ui['small'])) ?>">Address</dt><dd class="<?= e((string) ($ui['strong'])) ?>"><?= e($shop->getAddress() ?? 'Not given') ?></dd></div>
       <div><dt class="<?= e((string) ($ui['small'])) ?>">Position</dt><dd class="<?= e((string) ($ui['strong'])) ?>">
         <?php if ($shop->getLat() !== null && $shop->getLng() !== null) : ?>

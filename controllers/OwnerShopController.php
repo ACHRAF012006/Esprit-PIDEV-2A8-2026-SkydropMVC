@@ -3,8 +3,10 @@
 /**
  * S2 Mili - Shop owner back office: create my shop when I have none, otherwise edit it.
  * owner_id is always Auth::id(), never a value of the form, and every UPDATE has "AND owner_id = :me".
- * Rules: name 3-80 and unique, one shop per owner, a new shop is pending, closes_at after opens_at,
- * Tunisian phone when one is given, an active plan; renaming an approved shop sends it back to pending.
+ * Rules: name 3-80 and unique, one shop per owner, a new shop is pending, Tunisian phone when one is given, an active
+ * plan; renaming an approved shop sends it back to pending.
+ * Hours per day (shop_hours): at least one open day; each open day needs both times, closing after opening.
+ * A closed day has no row. The shop and its hours are saved in one transaction.
  * Logo: required while the shop has none, JPG / PNG / WEBP of 2 MB or less, type read from the file content;
  * a new logo on an approved shop sends it back to pending too (the administrator sees every logo before customers do).
  */
@@ -19,6 +21,11 @@ final class OwnerShopController extends Controller
     public const TIME_PATTERN = '^([01][0-9]|2[0-3]):[0-5][0-9](:[0-5][0-9])?$';
     public const TIME_MESSAGE = 'Write a time such as 08:30.';
     public const HOURS_MESSAGE = 'The closing time must be after the opening time.';
+    public const HOURS_REQUIRED_MESSAGE = 'Write the opening and the closing time.';
+    public const NO_DAY_MESSAGE = 'Choose at least one opening day.';
+    /** Hours proposed for a new shop: Monday to Saturday, 08:00 to 18:00. The owner changes them. */
+    private const DEFAULT_HOURS = [1 => ['08:00', '18:00'], 2 => ['08:00', '18:00'], 3 => ['08:00', '18:00'],
+        4 => ['08:00', '18:00'], 5 => ['08:00', '18:00'], 6 => ['08:00', '18:00']];
 
     /** Logo: largest file in bytes (2 MB, also the upload_max_filesize of PHP) and the accepted types => saved extension. */
     public const MAX_LOGO_BYTES = 2097152;
@@ -26,7 +33,7 @@ final class OwnerShopController extends Controller
     public const LOGO_SIZE_MESSAGE = 'The logo must be 2 MB or less.';
     public const LOGO_TYPE_MESSAGE = 'Choose a JPG, PNG or WEBP image.';
 
-    private const FIELDS = ['name', 'description', 'address', 'phone', 'opens_at', 'closes_at', 'lat', 'lng', 'plan_id'];
+    private const FIELDS = ['name', 'description', 'address', 'phone', 'hours', 'lat', 'lng', 'plan_id'];
 
     public function __construct()
     {
@@ -37,10 +44,24 @@ final class OwnerShopController extends Controller
     public function form(): void
     {
         Auth::requireRole('shop_owner');
-        $shop = (new ShopController())->ofOwner((int) Auth::id());
+        $shops = new ShopController();
+        $shop = $shops->ofOwner((int) Auth::id());
+        // day => [opens, closes] of the open days: my shop's rows, or the proposed hours for a new shop.
+        $hours = self::DEFAULT_HOURS;
+        if ($shop !== null) {
+            $hours = array_map(
+                static fn (ShopHourModel $h): array => [substr($h->getOpensAt(), 0, 5), substr($h->getClosesAt(), 0, 5)],
+                $shops->hoursOf($shop->getId())
+            );
+        }
         $this->render('owner/shop', [
             'title' => ($shop ? 'My shop' : 'Create my shop') . ' | SKYDROP Back office',
             'shop' => $shop,
+            'hours' => $hours,
+            'days' => ShopHourModel::DAYS,
+            'hoursMessage' => self::HOURS_MESSAGE,
+            'hoursRequiredMessage' => self::HOURS_REQUIRED_MESSAGE,
+            'noDayMessage' => self::NO_DAY_MESSAGE,
             'plans' => $this->activePlans(),
             'phonePattern' => self::PHONE_PATTERN,
             'phoneMessage' => self::PHONE_MESSAGE,
@@ -67,8 +88,6 @@ final class OwnerShopController extends Controller
             ->required('name')->minLen('name', 3)->maxLen('name', 80)
             ->maxLen('description', 500)
             ->maxLen('address', 160)
-            ->required('opens_at')
-            ->required('closes_at')
             ->decimal('lat', -90, 90)
             ->decimal('lng', -180, 180)
             ->required('plan_id')->in('plan_id', array_map(static fn (ShopPlanModel $p): string => (string) $p->getId(), $plans));
@@ -83,16 +102,8 @@ final class OwnerShopController extends Controller
         if (!isset($errors['phone']) && $v->get('phone') !== '' && !preg_match('/' . self::PHONE_PATTERN . '/', $v->get('phone'))) {
             $errors['phone'] = self::PHONE_MESSAGE;
         }
-        foreach (['opens_at', 'closes_at'] as $field) {
-            if (!isset($errors[$field]) && !preg_match('/' . self::TIME_PATTERN . '/', $v->get($field))) {
-                $errors[$field] = self::TIME_MESSAGE;
-            }
-        }
-        $opens = substr($v->get('opens_at'), 0, 5);
-        $closes = substr($v->get('closes_at'), 0, 5);
-        if (!isset($errors['opens_at']) && !isset($errors['closes_at']) && $closes <= $opens) {
-            $errors['closes_at'] = self::HOURS_MESSAGE;
-        }
+        [$hours, $hourErrors] = $this->checkHours($_POST['hours'] ?? null);
+        $errors += $hourErrors;
         if (!isset($errors['name']) && $this->nameTaken($v->get('name'), $shop ? $shop->getId() : 0)) {
             $errors['name'] = 'Another shop already uses this name.';
         }
@@ -115,8 +126,6 @@ final class OwnerShopController extends Controller
             'description' => $v->get('description') !== '' ? $v->get('description') : null,
             'address' => $v->get('address') !== '' ? $v->get('address') : null,
             'phone' => $v->get('phone') !== '' ? $v->get('phone') : null,
-            'opens' => $opens,
-            'closes' => $closes,
             'lat' => $v->get('lat') !== '' ? (float) $v->get('lat') : null,
             'lng' => $v->get('lng') !== '' ? (float) $v->get('lng') : null,
             'plan' => (int) $v->get('plan_id'),
@@ -125,9 +134,12 @@ final class OwnerShopController extends Controller
 
         if ($shop === null) {
             // A new shop is always pending: it appears in the front office once an administrator approves it.
-            $stmt = $this->db->prepare("INSERT INTO shops (owner_id, plan_id, name, description, address, phone, logo, opens_at, closes_at, lat, lng, status)
-                VALUES (:me, :plan, :name, :description, :address, :phone, :logo, :opens, :closes, :lat, :lng, 'pending')");
+            $this->db->beginTransaction();
+            $stmt = $this->db->prepare("INSERT INTO shops (owner_id, plan_id, name, description, address, phone, logo, lat, lng, status)
+                VALUES (:me, :plan, :name, :description, :address, :phone, :logo, :lat, :lng, 'pending')");
             $stmt->execute($args + ['me' => $me]);
+            $this->saveHours((int) $this->db->lastInsertId(), $me, $hours);
+            $this->db->commit();
             flash('success', $args['name'] . ' is created. An administrator checks it before it appears in the shop list.');
             $this->redirect(route('owner-shop'));
         }
@@ -136,10 +148,13 @@ final class OwnerShopController extends Controller
         $renamed = mb_strtolower($args['name']) !== mb_strtolower($shop->getName());
         $backToPending = $shop->getStatus() === 'approved' && ($renamed || $hasFile);
         $status = $backToPending ? 'pending' : $shop->getStatus();
+        $this->db->beginTransaction();
         $stmt = $this->db->prepare('UPDATE shops SET plan_id = :plan, name = :name, description = :description, address = :address,
-                phone = :phone, logo = :logo, opens_at = :opens, closes_at = :closes, lat = :lat, lng = :lng, status = :status
+                phone = :phone, logo = :logo, lat = :lat, lng = :lng, status = :status
             WHERE id = :id AND owner_id = :me');
         $stmt->execute($args + ['status' => $status, 'id' => $shop->getId(), 'me' => $me]);
+        $this->saveHours($shop->getId(), $me, $hours);
+        $this->db->commit();
         if ($hasFile) {
             ShopController::deleteLogo($shop->getLogo()); // the old file is not used any more
         }
@@ -148,6 +163,52 @@ final class OwnerShopController extends Controller
             ? 'Your shop is saved. Its new name or logo must be approved again: it is hidden from the shop list until then.'
             : 'Your shop is saved.');
         $this->redirect(route('owner-shop'));
+    }
+
+    /**
+     * Checks the 7 rows of the hours table of the form: hours[day][open], hours[day][opens], hours[day][closes].
+     * A day without "open" is closed (its time fields are disabled, so the browser does not send them).
+     * @return array{0: array<int, array{0: string, 1: string}>, 1: array<string, string>} [day => [opens, closes]], errors
+     *         (key hours_N for day N, key hours when no day is open). Same messages as assets/js/shops.js.
+     */
+    private function checkHours(mixed $input): array
+    {
+        $input = is_array($input) ? $input : [];
+        $hours = [];
+        $errors = [];
+        foreach (array_keys(ShopHourModel::DAYS) as $day) {
+            $row = is_array($input[$day] ?? null) ? $input[$day] : [];
+            if (!isset($row['open'])) {
+                continue;
+            }
+            $opens = is_string($row['opens'] ?? null) ? trim($row['opens']) : '';
+            $closes = is_string($row['closes'] ?? null) ? trim($row['closes']) : '';
+            if ($opens === '' || $closes === '') {
+                $errors['hours_' . $day] = self::HOURS_REQUIRED_MESSAGE;
+            } elseif (!preg_match('/' . self::TIME_PATTERN . '/', $opens) || !preg_match('/' . self::TIME_PATTERN . '/', $closes)) {
+                $errors['hours_' . $day] = self::TIME_MESSAGE;
+            } elseif (substr($closes, 0, 5) <= substr($opens, 0, 5)) {
+                $errors['hours_' . $day] = self::HOURS_MESSAGE;
+            } else {
+                $hours[$day] = [substr($opens, 0, 5), substr($closes, 0, 5)];
+            }
+        }
+        if (!$hours && !$errors) {
+            $errors['hours'] = self::NO_DAY_MESSAGE;
+        }
+        return [$hours, $errors];
+    }
+
+    /** Replaces the hours of my shop (inside the caller's transaction): the old rows go, the open days come back. */
+    private function saveHours(int $shopId, int $me, array $hours): void
+    {
+        $stmt = $this->db->prepare('DELETE h FROM shop_hours h JOIN shops s ON s.id = h.shop_id
+            WHERE h.shop_id = :id AND s.owner_id = :me');
+        $stmt->execute(['id' => $shopId, 'me' => $me]);
+        $stmt = $this->db->prepare('INSERT INTO shop_hours (shop_id, day, opens_at, closes_at) VALUES (:id, :day, :opens, :closes)');
+        foreach ($hours as $day => [$opens, $closes]) {
+            $stmt->execute(['id' => $shopId, 'day' => $day, 'opens' => $opens, 'closes' => $closes]);
+        }
     }
 
     /** @return ShopPlanModel[] the plans an owner may choose (is_active = 1), cheapest first. */

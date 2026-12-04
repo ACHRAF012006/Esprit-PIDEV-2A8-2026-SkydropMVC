@@ -11,8 +11,7 @@ final class AdminShopController extends Controller
     private \PDO $db;
 
     /** A shop with its plan (JOIN shop_plans) and the username of its owner (JOIN users). */
-    private const SELECT = 'SELECT s.*, p.name AS plan_name, p.rank_weight, u.username AS owner_username,
-            (CURTIME() >= s.opens_at AND CURTIME() < s.closes_at) AS open_now
+    private const SELECT = 'SELECT s.*, p.name AS plan_name, p.rank_weight, u.username AS owner_username
         FROM shops s
         JOIN shop_plans p ON p.id = s.plan_id
         JOIN users u ON u.id = s.owner_id';
@@ -59,6 +58,7 @@ final class AdminShopController extends Controller
         $this->render('admin/shop', [
             'title' => $shop->getName() . ' | SKYDROP Admin',
             'shop' => $shop,
+            'hours' => (new ShopController())->hoursOf($shop->getId()),
             'errors' => $errors,
             'old' => $old,
         ]);

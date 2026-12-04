@@ -2,6 +2,7 @@
 /**
  * S2 Mili - Shop owner: my shop (status, review note) and its form, to create it or to edit it. Only the page content.
  * Variables: $shop (?ShopModel, null = no shop yet), $plans (ShopPlanModel[] active plans), $errors, $old,
+ * $hours [day => [opens, closes]] (open days), $days [day => name], $hoursMessage, $hoursRequiredMessage, $noDayMessage,
  * $phonePattern, $phoneMessage, $timePattern, $timeMessage, $maxLogoBytes, $logoTypes, $logoSizeMessage,
  * $logoTypeMessage (same rules as OwnerShopController).
  */
@@ -17,6 +18,9 @@ $statusClass = [
 ];
 $textarea = str_replace('h-11', 'h-auto', isset($errors['description']) ? $ui['input_error'] : $ui['input']);
 $logo = $shop ? $shop->getLogo() : null;
+// Hours table: after an error, what the owner typed; otherwise my shop's hours (or the proposed ones for a new shop).
+$oldHours = isset($old['hours']) && is_array($old['hours']) ? $old['hours'] : null;
+$timeInput = static fn (bool $wrong): string => str_replace('w-full', 'w-36', $wrong ? $ui['input_error'] : $ui['input']);
 ?>
 <div class="<?= e((string) ($ui['card'])) ?> mb-6 p-5 sm:p-6">
   <?php if ($shop === null) : ?>
@@ -81,20 +85,6 @@ $logo = $shop ? $shop->getLogo() : null;
         <?= $error('address') ?>
       </div>
       <div>
-        <label class="<?= e((string) ($ui['label'])) ?>" for="opens_at">Opens at</label>
-        <input class="<?= e((string) ($field('opens_at'))) ?>" type="time" id="opens_at" name="opens_at" data-required
-               data-pattern="<?= e($timePattern) ?>" data-pattern-message="<?= e($timeMessage) ?>"
-               value="<?= e(substr($value('opens_at', $shop ? $shop->getOpensAt() : ''), 0, 5)) ?>">
-        <?= $error('opens_at') ?>
-      </div>
-      <div>
-        <label class="<?= e((string) ($ui['label'])) ?>" for="closes_at">Closes at</label>
-        <input class="<?= e((string) ($field('closes_at'))) ?>" type="time" id="closes_at" name="closes_at" data-required
-               data-pattern="<?= e($timePattern) ?>" data-pattern-message="<?= e($timeMessage) ?>"
-               value="<?= e(substr($value('closes_at', $shop ? $shop->getClosesAt() : ''), 0, 5)) ?>">
-        <?= $error('closes_at', 'Must be after the opening time.') ?>
-      </div>
-      <div>
         <label class="<?= e((string) ($ui['label'])) ?>" for="lat">Latitude (optional)</label>
         <input class="<?= e((string) ($field('lat'))) ?>" type="text" inputmode="decimal" id="lat" name="lat" data-number data-min="-90" data-max="90"
                value="<?= e($value('lat', $shop && $shop->getLat() !== null ? (string) $shop->getLat() : '')) ?>" maxlength="12">
@@ -107,6 +97,38 @@ $logo = $shop ? $shop->getLogo() : null;
         <?= $error('lng', 'For example 10.2420 (Tunis).') ?>
       </div>
     </div>
+    <fieldset class="mt-5" data-hours-table data-time-pattern="<?= e($timePattern) ?>" data-time-message="<?= e($timeMessage) ?>"
+              data-hours-message="<?= e($hoursMessage) ?>" data-required-message="<?= e($hoursRequiredMessage) ?>" data-no-day-message="<?= e($noDayMessage) ?>">
+      <legend class="<?= e((string) ($ui['label'])) ?>">Opening hours</legend>
+      <p class="<?= e((string) ($ui['help'])) ?>">Tick the days your shop is open. A day that is not ticked is shown as closed.</p>
+      <div class="mt-3 divide-y divide-gray-100 rounded-lg border border-gray-100 px-3 dark:divide-white/5 dark:border-white/5">
+        <?php foreach ($days as $day => $dayName) :
+            $open = $oldHours !== null ? isset($oldHours[$day]['open']) : isset($hours[$day]);
+            $opens = (string) ($oldHours !== null ? ($oldHours[$day]['opens'] ?? '') : ($hours[$day][0] ?? ''));
+            $closes = (string) ($oldHours !== null ? ($oldHours[$day]['closes'] ?? '') : ($hours[$day][1] ?? ''));
+            $wrong = isset($errors['hours_' . $day]);
+            ?>
+          <div class="py-3" data-hours-day="<?= e((string) $day) ?>">
+            <div class="flex flex-wrap items-center gap-3">
+              <label class="flex w-36 items-center gap-2 text-sm font-medium text-gray-800 dark:text-white/90" for="hours_<?= e((string) $day) ?>_open">
+                <input type="checkbox" class="size-4" id="hours_<?= e((string) $day) ?>_open" name="hours[<?= e((string) $day) ?>][open]" value="1" data-hours-open<?= e($open ? ' checked' : '') ?>>
+                <?= e($dayName) ?>
+              </label>
+              <label class="sr-only" for="hours_<?= e((string) $day) ?>_opens"><?= e($dayName) ?>: opens at</label>
+              <input class="<?= e($timeInput($wrong)) ?>" type="time" id="hours_<?= e((string) $day) ?>_opens" name="hours[<?= e((string) $day) ?>][opens]"
+                     value="<?= e(substr($opens, 0, 5)) ?>" data-hours-opens<?= e($open ? '' : ' disabled') ?>>
+              <span class="text-sm text-gray-500 dark:text-gray-400">to</span>
+              <label class="sr-only" for="hours_<?= e((string) $day) ?>_closes"><?= e($dayName) ?>: closes at</label>
+              <input class="<?= e($timeInput($wrong)) ?>" type="time" id="hours_<?= e((string) $day) ?>_closes" name="hours[<?= e((string) $day) ?>][closes]"
+                     value="<?= e(substr($closes, 0, 5)) ?>" data-hours-closes<?= e($open ? '' : ' disabled') ?>>
+            </div>
+            <?= $error('hours_' . $day) ?>
+          </div>
+        <?php endforeach; ?>
+      </div>
+      <?= $error('hours') ?>
+      <button type="button" class="<?= e((string) ($ui['outline'])) ?> mt-3" data-copy-hours>Use Monday's hours for every open day</button>
+    </fieldset>
     <div class="mt-5">
       <label class="<?= e((string) ($ui['label'])) ?>" for="logo"><?= e($logo === null ? 'Logo' : 'New logo (optional)') ?></label>
       <div class="flex flex-wrap items-center gap-4">
