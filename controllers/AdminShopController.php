@@ -2,7 +2,8 @@
 
 /**
  * S2 Mili - Administrator: the shops. List with a status filter (JOIN shop_plans and users), one shop in detail,
- * approve, reject (a review note is required: the owner reads it on his page) and delete.
+ * approve, reject (a review note is required: the owner reads it on his page) and delete (refused while the shop
+ * still has products or other records pointing to it).
  * requireRole('admin') is the first line of every action; every POST checks the CSRF token first.
  */
 final class AdminShopController extends Controller
@@ -102,8 +103,25 @@ final class AdminShopController extends Controller
         Auth::requireRole('admin');
         Csrf::check();
         $shop = $this->find((int) $id) ?? abort(404);
-        $stmt = $this->db->prepare('DELETE FROM shops WHERE id = :id');
-        $stmt->execute(['id' => $shop->getId()]);
+        $back = route('admin-shop', ['id' => $shop->getId()]);
+        // A shop that still sells products is not deleted (products.shop_id points to it): reject it instead.
+        $products = $this->countProducts($shop->getId());
+        if ($products > 0) {
+            flash('error', $shop->getName() . ' still has ' . $products . ' product' . ($products === 1 ? '' : 's')
+                . ', so it cannot be deleted. Reject it instead: it is then hidden from customers.');
+            $this->redirect($back);
+        }
+        try {
+            $stmt = $this->db->prepare('DELETE FROM shops WHERE id = :id');
+            $stmt->execute(['id' => $shop->getId()]);
+        } catch (\PDOException $ex) {
+            // 23000: another table still points to this shop (for example the orders, once they are merged).
+            if ($ex->getCode() !== '23000') {
+                throw $ex;
+            }
+            flash('error', $shop->getName() . ' is still used by other records (orders...), so it cannot be deleted. Reject it instead.');
+            $this->redirect($back);
+        }
         ShopController::deleteLogo($shop->getLogo());
         flash('success', $shop->getName() . ' is deleted.');
         $this->redirect(route('admin-shops'));
@@ -118,6 +136,17 @@ final class AdminShopController extends Controller
     {
         $stmt = $this->db->prepare('SELECT COUNT(*) FROM shops WHERE status = :status');
         $stmt->execute(['status' => 'pending']);
+        return (int) $stmt->fetchColumn();
+    }
+
+    /** Number of products of a shop (Islem's products table; 0 while that part is not installed). */
+    private function countProducts(int $shopId): int
+    {
+        if (!(new ProductController())->hasTable('products')) {
+            return 0;
+        }
+        $stmt = $this->db->prepare('SELECT COUNT(*) FROM products WHERE shop_id = :shop');
+        $stmt->execute(['shop' => $shopId]);
         return (int) $stmt->fetchColumn();
     }
 
