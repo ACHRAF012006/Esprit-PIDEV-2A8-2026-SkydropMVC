@@ -62,6 +62,7 @@ CREATE TABLE IF NOT EXISTS shops (
     description VARCHAR(500)  NULL,
     address     VARCHAR(160)  NULL,
     phone       VARCHAR(20)   NULL,
+    logo        VARCHAR(100)  NULL,
     opens_at    TIME          NOT NULL,
     closes_at   TIME          NOT NULL,
     lat         DECIMAL(9,6)  NULL,
@@ -76,6 +77,10 @@ CREATE TABLE IF NOT EXISTS shops (
     CONSTRAINT fk_shops_owner FOREIGN KEY (owner_id) REFERENCES users (id),
     CONSTRAINT fk_shops_plan FOREIGN KEY (plan_id) REFERENCES shop_plans (id)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- logo: file name of the shop's logo in uploads/shops/ (never committed). This line adds the column to a database
+-- installed before the logos existed (MariaDB / XAMPP).
+ALTER TABLE shops ADD COLUMN IF NOT EXISTS logo VARCHAR(100) NULL AFTER phone;
 
 -- ============================================================
 -- DEMO DATA

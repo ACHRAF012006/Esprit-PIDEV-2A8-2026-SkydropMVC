@@ -22,6 +22,7 @@ final class ShopModel
     private ?string $description = null;
     private ?string $address = null;
     private ?string $phone = null;
+    private ?string $logo = null;
     private string $opensAt = '';
     private string $closesAt = '';
     private ?float $lat = null;
@@ -41,6 +42,8 @@ final class ShopModel
     public function getDescription(): ?string { return $this->description; }
     public function getAddress(): ?string { return $this->address; }
     public function getPhone(): ?string { return $this->phone; }
+    /** File name of the logo in uploads/shops/ (ShopController::LOGO_DIR), or null when there is none. */
+    public function getLogo(): ?string { return $this->logo; }
     public function getOpensAt(): string { return $this->opensAt; }
     public function getClosesAt(): string { return $this->closesAt; }
     public function getLat(): ?float { return $this->lat; }
@@ -63,6 +66,7 @@ final class ShopModel
     public function setDescription(?string $description): void { $this->description = $description; }
     public function setAddress(?string $address): void { $this->address = $address; }
     public function setPhone(?string $phone): void { $this->phone = $phone; }
+    public function setLogo(?string $logo): void { $this->logo = $logo; }
     public function setOpensAt(string $opensAt): void { $this->opensAt = $opensAt; }
     public function setClosesAt(string $closesAt): void { $this->closesAt = $closesAt; }
     public function setLat(?float $lat): void { $this->lat = $lat; }
@@ -86,6 +90,7 @@ final class ShopModel
         $shop->setDescription(isset($row['description']) && $row['description'] !== '' ? (string) $row['description'] : null);
         $shop->setAddress(isset($row['address']) && $row['address'] !== '' ? (string) $row['address'] : null);
         $shop->setPhone(isset($row['phone']) && $row['phone'] !== '' ? (string) $row['phone'] : null);
+        $shop->setLogo(isset($row['logo']) && $row['logo'] !== '' ? (string) $row['logo'] : null);
         $shop->setOpensAt((string) ($row['opens_at'] ?? ''));
         $shop->setClosesAt((string) ($row['closes_at'] ?? ''));
         $shop->setLat(isset($row['lat']) ? (float) $row['lat'] : null);
