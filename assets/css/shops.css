@@ -47,3 +47,7 @@
 .shop-near { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
 .shop-near .ds-field-error { flex-basis: 100%; margin: 0; }
 .shop-near .ds-field-error:empty { display: none; }
+
+/* The products of a shop page, one block per category. */
+.shop-products { margin-top: 32px; }
+.shop-products-category { margin: 20px 0 10px; }

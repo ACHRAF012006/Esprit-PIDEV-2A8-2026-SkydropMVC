@@ -3,7 +3,8 @@
  * S2 Mili - Front office: one approved shop with its logo, plan, hours, phone and a small map (ShopController::show).
  * Only the page content. The map is drawn by assets/js/shops.js from the data- attributes of #shopMap.
  * Phone and position are optional: their rows and the map appear only when the owner gave them.
- * Variables: $shop (ShopModel), $hours (ShopHourModel[] keyed by day 1-7; a missing day is closed).
+ * Variables: $shop (ShopModel), $hours (ShopHourModel[] keyed by day 1-7; a missing day is closed),
+ * $products (ProductModel[] active products, by category), $lowStock (ProductController::LOW_STOCK).
  */
 $bannerTitle = $shop->getName();
 $bannerParents = [['Shops', 'shops']];
@@ -70,4 +71,40 @@ $hasPosition = $shop->getLat() !== null && $shop->getLng() !== null;
                 </div>
             <?php endif; ?>
         </div>
+    <section class="ds-section shop-products" aria-labelledby="shopProductsTitle">
+            <div class="ds-section-head">
+                <h2 class="h5" id="shopProductsTitle">Products of <?= e($shop->getName()) ?> (<?= e((string) count($products)) ?>)</h2>
+            </div>
+            <?php if (!$products) : ?>
+                <div class="ds-empty">
+                    <p class="ds-muted mb-0">This shop has no product on SKYDROP yet.</p>
+                </div>
+            <?php else : ?>
+                <?php $category = null; ?>
+                <?php foreach ($products as $product) : ?>
+                    <?php if ($product->getCategoryName() !== $category) : ?>
+                        <?php if ($category !== null) : ?></div><?php endif; ?>
+                        <?php $category = $product->getCategoryName(); ?>
+                        <h3 class="h6 shop-products-category"><?= e($category) ?></h3>
+                        <div class="row g-3">
+                    <?php endif; ?>
+                    <div class="col-sm-6 col-lg-4">
+                        <div class="ds-card ds-card-row">
+                            <div class="ds-card-body">
+                                <h4 class="ds-card-title h6"><a href="<?= e(route('product', ['id' => $product->getId()])) ?>"><?= e($product->getName()) ?></a></h4>
+                                <p class="ds-price product-price mb-2"><?= e(ProductController::price($product->getPrice())) ?></p>
+                                <?php if ($product->getStock() === 0) : ?>
+                                    <span class="ds-tag ds-tag-danger">Out of stock</span>
+                                <?php elseif ($product->getStock() <= $lowStock) : ?>
+                                    <span class="ds-tag ds-tag-warn">Only <?= e((string) $product->getStock()) ?> left</span>
+                                <?php else : ?>
+                                    <span class="ds-tag ds-tag-ok">In stock</span>
+                                <?php endif; ?>
+                            </div>
+                        </div>
+                    </div>
+                <?php endforeach; ?>
+                </div>
+            <?php endif; ?>
+        </section>
     </div>

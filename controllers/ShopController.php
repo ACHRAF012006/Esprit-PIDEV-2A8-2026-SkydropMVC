@@ -2,7 +2,7 @@
 
 /**
  * S2 Mili - Shops in the front office: the list of approved shops (best plan first, or the nearest first) and one
- * shop's page with its hours of the week.
+ * shop's page with its hours of the week and its products (Islem's products table).
  * The SQL is here, in prepared statements; ShopModel only holds the data; the views only display.
  * Other parts read a shop with (new ShopController())->findApproved($id) or ->ofOwner($userId).
  */
@@ -85,8 +85,10 @@ final class ShopController extends Controller
             'title' => $shop->getName() . ' | SKYDROP',
             'shop' => $shop,
             'hours' => $this->hoursOf($shop->getId()),
+            'products' => $this->productsOf($shop->getId()),
+            'lowStock' => ProductController::LOW_STOCK,
             'activeMenu' => 'shops',
-            'pageStyles' => ['css/shops.css'],
+            'pageStyles' => ['css/shops.css', 'css/products.css'],
             'pageScripts' => ['js/shops.js'],
         ]);
     }
@@ -124,6 +126,26 @@ final class ShopController extends Controller
             $hours[$hour->getDay()] = $hour;
         }
         return $hours;
+    }
+
+    /**
+     * @return ProductModel[] the active products of a shop, by category then name, out of stock included (with a tag).
+     * Reads Islem's products and categories tables (JOIN), fills her ProductModel; an empty list while that part
+     * is not installed.
+     */
+    public function productsOf(int $shopId): array
+    {
+        if (!(new ProductController())->hasTable('products')) {
+            return [];
+        }
+        $stmt = $this->db->prepare('SELECT p.*, c.name AS category_name, s.name AS shop_name, s.status AS shop_status
+            FROM products p
+            JOIN categories c ON c.id = p.category_id
+            JOIN shops s ON s.id = p.shop_id
+            WHERE p.shop_id = :shop AND p.is_active = :active
+            ORDER BY c.name ASC, p.name ASC');
+        $stmt->execute(['shop' => $shopId, 'active' => 1]);
+        return array_map([ProductModel::class, 'fromArray'], $stmt->fetchAll());
     }
 
     /** Removes a logo file from uploads/shops/ (after a new logo or a deleted shop). basename(): never leaves the folder. */
