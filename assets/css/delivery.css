@@ -12,3 +12,23 @@
 .delivery-map[hidden] {
     display: none;
 }
+
+/* A POST button (make default, delete) that looks like the links next to it in a card footer. */
+.delivery-link-button {
+    padding: 0;
+    border: 0;
+    background: none;
+    font: inherit;
+    color: inherit;
+    cursor: pointer;
+}
+.delivery-link-button:hover,
+.delivery-link-button:focus-visible {
+    text-decoration: underline;
+}
+.delivery-link-button.text-danger {
+    color: #b42318;
+}
+.dark .delivery-link-button.text-danger {
+    color: #f97066;
+}
