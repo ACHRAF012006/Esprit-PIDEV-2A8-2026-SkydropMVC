@@ -4,6 +4,9 @@
  *    When Leaflet (window.L) is not on the page, the text and the OpenStreetMap link inside #shopMap stay.
  * 2. Owner shop form (form[data-shop-hours]): the closing time must be after the opening time, with the same
  *    message as OwnerShopController. forms.js checks the other rules; this file adds only this one.
+ * 3. Owner shop form, logo (input[data-shop-logo]): 2 MB or less and a JPG / PNG / WEBP type, with the messages
+ *    and limits written by the view from OwnerShopController (data-max-bytes, data-types, data-*-message).
+ *    forms.js checks "required". The server reads the real type from the file content again.
  */
 (function () {
     'use strict';
@@ -70,6 +73,43 @@
         });
     }
 
+    /** '' when the chosen logo is fine (or no file is chosen: forms.js handles "required"), otherwise the message. */
+    function logoError(input) {
+        var file = input.files && input.files[0];
+        if (!file) { return ''; }
+        if (file.size > parseInt(input.dataset.maxBytes, 10)) { return input.dataset.sizeMessage; }
+        return input.dataset.types.split(',').indexOf(file.type) === -1 ? input.dataset.typeMessage : '';
+    }
+
+    function showLogo(input, message) {
+        var box = document.getElementById('logo-file-error');
+        if (!message) {
+            if (box) { box.remove(); }
+            return;
+        }
+        if (!box) {
+            box = document.createElement('p');
+            box.className = 'ds-field-error';
+            box.id = 'logo-file-error';
+            box.setAttribute('role', 'alert');
+            input.parentNode.appendChild(box);
+        }
+        box.textContent = message;
+        var server = document.getElementById('logo-error');
+        if (server) { server.hidden = true; }
+    }
+
+    function logoRule(input) {
+        // Capture phase, like the hours rule: runs before forms.js.
+        document.addEventListener('submit', function (event) {
+            if (event.target !== input.form) { return; }
+            var message = logoError(input);
+            showLogo(input, message);
+            if (message) { event.preventDefault(); }
+        }, true);
+        input.addEventListener('change', function () { showLogo(input, logoError(input)); });
+    }
+
     function ready(fn) {
         if (document.readyState === 'loading') { document.addEventListener('DOMContentLoaded', fn); } else { fn(); }
     }
@@ -77,5 +117,6 @@
     ready(function () {
         drawMap();
         document.querySelectorAll('form[data-shop-hours]').forEach(hoursRule);
+        document.querySelectorAll('input[data-shop-logo]').forEach(logoRule);
     });
 })();

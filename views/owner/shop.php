@@ -2,7 +2,8 @@
 /**
  * S2 Mili - Shop owner: my shop (status, review note) and its form, to create it or to edit it. Only the page content.
  * Variables: $shop (?ShopModel, null = no shop yet), $plans (ShopPlanModel[] active plans), $errors, $old,
- * $phonePattern, $phoneMessage, $timePattern, $timeMessage (same rules as OwnerShopController).
+ * $phonePattern, $phoneMessage, $timePattern, $timeMessage, $maxLogoBytes, $logoTypes, $logoSizeMessage,
+ * $logoTypeMessage (same rules as OwnerShopController).
  */
 $pageTitle = $shop ? 'My shop' : 'Create my shop';
 require VIEW_PATH . '/partials/back-title.php';
@@ -15,6 +16,7 @@ $statusClass = [
     'rejected' => 'bg-red-50 text-red-600 dark:bg-red-500/15 dark:text-red-400',
 ];
 $textarea = str_replace('h-11', 'h-auto', isset($errors['description']) ? $ui['input_error'] : $ui['input']);
+$logo = $shop ? $shop->getLogo() : null;
 ?>
 <div class="<?= e((string) ($ui['card'])) ?> mb-6 p-5 sm:p-6">
   <?php if ($shop === null) : ?>
@@ -44,7 +46,7 @@ $textarea = str_replace('h-11', 'h-auto', isset($errors['description']) ? $ui['i
 </div>
 
 <div class="<?= e((string) ($ui['card'])) ?> p-5 sm:p-6">
-  <form method="post" action="<?= e(route('owner-shop')) ?>" novalidate data-validate data-shop-hours>
+  <form method="post" action="<?= e(route('owner-shop')) ?>" enctype="multipart/form-data" novalidate data-validate data-shop-hours>
     <?= csrf_field() ?>
     <div class="grid grid-cols-1 gap-5 sm:grid-cols-2">
       <div>
@@ -103,6 +105,23 @@ $textarea = str_replace('h-11', 'h-auto', isset($errors['description']) ? $ui['i
         <input class="<?= e((string) ($field('lng'))) ?>" type="text" inputmode="decimal" id="lng" name="lng" data-number data-min="-180" data-max="180"
                value="<?= e($value('lng', $shop && $shop->getLng() !== null ? (string) $shop->getLng() : '')) ?>" maxlength="12">
         <?= $error('lng', 'For example 10.2420 (Tunis).') ?>
+      </div>
+    </div>
+    <div class="mt-5">
+      <label class="<?= e((string) ($ui['label'])) ?>" for="logo"><?= e($logo === null ? 'Logo' : 'New logo (optional)') ?></label>
+      <div class="flex flex-wrap items-center gap-4">
+        <?php if ($logo !== null) : ?>
+          <img class="size-16 shrink-0 rounded-lg border border-gray-200 bg-white object-contain p-1 dark:border-gray-800"
+               src="<?= e(url(ShopController::LOGO_DIR . '/' . $logo)) ?>" alt="Current logo of <?= e($shop->getName()) ?>">
+        <?php endif; ?>
+        <div class="min-w-0 flex-1">
+          <input class="<?= e((string) ($field('logo'))) ?>" type="file" id="logo" name="logo" accept="<?= e(implode(',', $logoTypes)) ?>"
+                 data-shop-logo data-max-bytes="<?= e((string) $maxLogoBytes) ?>" data-types="<?= e(implode(',', $logoTypes)) ?>"
+                 data-size-message="<?= e($logoSizeMessage) ?>" data-type-message="<?= e($logoTypeMessage) ?>"<?= e($logo === null ? ' data-required' : '') ?>>
+          <?= $error('logo', $logo === null
+              ? 'JPG, PNG or WEBP, 2 MB or less. The administrator sees it before approving your shop.'
+              : 'Leave it empty to keep the current logo. A new logo must be approved again.') ?>
+        </div>
       </div>
     </div>
     <div class="mt-5">

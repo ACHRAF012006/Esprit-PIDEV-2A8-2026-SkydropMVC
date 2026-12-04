@@ -9,6 +9,9 @@ final class ShopController extends Controller
 {
     private \PDO $db;
 
+    /** Folder of the shop logos (S2 Mili), next to index.php. Its files are never committed (uploads/shops/.gitignore). */
+    public const LOGO_DIR = 'uploads/shops';
+
     /**
      * Columns of a shop with its plan (JOIN shop_plans) and "open now" computed by MySQL from the hours.
      * closes_at is always after opens_at (rule of the owner form), so a simple comparison is enough.
@@ -38,6 +41,7 @@ final class ShopController extends Controller
             'shops' => $this->findApprovedList($errors ? '' : $q),
             'q' => $q,
             'errors' => $errors,
+            'pageStyles' => ['css/shops.css'],
         ]);
     }
 
@@ -74,6 +78,15 @@ final class ShopController extends Controller
         $stmt->execute(['owner' => $userId]);
         $row = $stmt->fetch();
         return $row ? ShopModel::fromArray($row) : null;
+    }
+
+    /** Removes a logo file from uploads/shops/ (after a new logo or a deleted shop). basename(): never leaves the folder. */
+    public static function deleteLogo(?string $logo): void
+    {
+        $file = ROOT_PATH . '/' . self::LOGO_DIR . '/' . basename((string) $logo);
+        if ($logo !== null && $logo !== '' && is_file($file)) {
+            unlink($file);
+        }
     }
 
     /** @return ShopModel[] approved shops, ordered by plan weight (higher first) then name. */

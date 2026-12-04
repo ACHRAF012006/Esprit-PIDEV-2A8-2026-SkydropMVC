@@ -104,6 +104,7 @@ final class AdminShopController extends Controller
         $shop = $this->find((int) $id) ?? abort(404);
         $stmt = $this->db->prepare('DELETE FROM shops WHERE id = :id');
         $stmt->execute(['id' => $shop->getId()]);
+        ShopController::deleteLogo($shop->getLogo());
         flash('success', $shop->getName() . ' is deleted.');
         $this->redirect(route('admin-shops'));
     }
