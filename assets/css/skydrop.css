@@ -1,7 +1,4 @@
-/*
- * SKYDROP brand layer for the back-office sidebar and shared map boxes.
- * Everything else (palette, type, buttons, forms, tags, tables) is in design-system.css, which loads after this file.
- */
+
 :root {
     --sky-navy: #03213d;
     --sky-navy-soft: #0b3157;

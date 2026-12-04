@@ -72,4 +72,31 @@ return [
             'admin-dashboard' => ['admin/shop-approvals'],
         ],
     ],
+
+    'product' => [
+        'label' => 'Products',
+        'routes' => [
+            ['GET', '/search', [ProductController::class, 'search'], 'search'],
+            ['GET', '/products/{id}', [ProductController::class, 'product'], 'product'],
+            ['GET', '/owner/products', [OwnerProductController::class, 'index'], 'owner-products'],
+            ['GET', '/owner/products/form', [OwnerProductController::class, 'form'], 'owner-product-form'],
+            ['POST', '/owner/products/form', [OwnerProductController::class, 'save'], 'owner-product-form'],
+            ['POST', '/owner/products/{id}/delete', [OwnerProductController::class, 'delete'], 'owner-product-delete'],
+            ['GET', '/admin/categories', [AdminCategoryController::class, 'index'], 'admin-categories'],
+            ['GET', '/admin/categories/form', [AdminCategoryController::class, 'form'], 'admin-category-form'],
+            ['POST', '/admin/categories/form', [AdminCategoryController::class, 'save'], 'admin-category-form'],
+            ['POST', '/admin/categories/{id}/delete', [AdminCategoryController::class, 'delete'], 'admin-category-delete'],
+            ['GET', '/admin/products', [AdminProductController::class, 'index'], 'admin-products'],
+            ['POST', '/admin/products/{id}/toggle', [AdminProductController::class, 'toggle'], 'admin-product-toggle'],
+            ['POST', '/admin/products/{id}/delete', [AdminProductController::class, 'delete'], 'admin-product-delete'],
+        ],
+        'menu' => [
+            'front' => [['search', 'Products']],
+            'owner' => [['owner-products', 'My products', 'bi-box-seam', ['shop_owner', 'admin']]],
+            'admin' => [['admin-products', 'Products', 'bi-box-seam'], ['admin-categories', 'Categories', 'bi-tags']],
+        ],
+        'slots' => [
+            'home' => ['front/home-products'],
+        ],
+    ],
 ];

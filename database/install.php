@@ -1,13 +1,5 @@
 <?php
-/**
- * Creates the SKYDROP database from database/skydrop.sql (all tables, then the demo rows).
- *
- *   php database/install.php
- *
- * The file uses CREATE TABLE IF NOT EXISTS and INSERT IGNORE, so running it again is safe.
- * Connection settings: config/config.php (copy config/config.example.php); the XAMPP default works without it.
- * You can also import database/skydrop.sql in phpMyAdmin.
- */
+
 declare(strict_types=1);
 
 $root = dirname(__DIR__);

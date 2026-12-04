@@ -1,0 +1,12 @@
+
+.product-price { white-space: nowrap; font-variant-numeric: tabular-nums; }
+
+/* The description keeps the owner's line breaks. */
+.product-description { white-space: pre-line; overflow-wrap: anywhere; }
+
+/* Quantity field next to the "Add to my cart" button. */
+.product-qty { width: 6rem; }
+
+/* Owner list: a low stock row is marked by a left border and a soft background (the text also says "Low stock"). */
+.product-low-stock { background: rgba(251, 146, 60, 0.08); box-shadow: inset 3px 0 0 #fb923c; }
+.dark .product-low-stock { background: rgba(251, 146, 60, 0.12); }

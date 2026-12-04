@@ -98,6 +98,38 @@ CREATE TABLE IF NOT EXISTS shop_hours (
 -- The hours used to be one opens_at / closes_at for every day: this removes them from a database installed before.
 ALTER TABLE shops DROP COLUMN IF EXISTS opens_at, DROP COLUMN IF EXISTS closes_at;
 
+-- Products and categories (S3 Islem)
+-- categories: the product families (Groceries, Dairy...). An inactive category is not offered in the product form.
+CREATE TABLE IF NOT EXISTS categories (
+    id          INT UNSIGNED NOT NULL AUTO_INCREMENT,
+    name        VARCHAR(60)  NOT NULL,
+    description VARCHAR(255) NULL,
+    is_active   TINYINT(1)   NOT NULL DEFAULT 1,
+    created_at  TIMESTAMP    NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    PRIMARY KEY (id),
+    UNIQUE KEY uq_categories_name (name)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- products: one product of one shop (products.shop_id -> shops.id) in one category (products.category_id -> categories.id).
+-- ON DELETE RESTRICT on the category: MySQL itself refuses to delete a category that still has products.
+CREATE TABLE IF NOT EXISTS products (
+    id           INT UNSIGNED  NOT NULL AUTO_INCREMENT,
+    shop_id      INT UNSIGNED  NOT NULL,
+    category_id  INT UNSIGNED  NOT NULL,
+    name         VARCHAR(120)  NOT NULL,
+    description  VARCHAR(1000) NULL,
+    price        DECIMAL(10,3) NOT NULL,
+    stock        INT           NOT NULL DEFAULT 0,
+    weight_grams INT           NOT NULL,
+    is_active    TINYINT(1)    NOT NULL DEFAULT 1,
+    created_at   TIMESTAMP     NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    PRIMARY KEY (id),
+    KEY idx_products_shop (shop_id),
+    KEY idx_products_category (category_id),
+    CONSTRAINT fk_products_shop FOREIGN KEY (shop_id) REFERENCES shops (id),
+    CONSTRAINT fk_products_category FOREIGN KEY (category_id) REFERENCES categories (id) ON DELETE RESTRICT
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
 -- ============================================================
 -- DEMO DATA
 -- ============================================================
@@ -137,3 +169,19 @@ INSERT IGNORE INTO shop_hours (shop_id, day, opens_at, closes_at) VALUES
 (1, 5, '07:30:00', '21:00:00'), (1, 6, '07:30:00', '21:00:00'), (1, 7, '08:00:00', '13:00:00'),
 (2, 2, '06:00:00', '20:00:00'), (2, 3, '06:00:00', '20:00:00'), (2, 4, '06:00:00', '20:00:00'),
 (2, 5, '06:00:00', '20:00:00'), (2, 6, '06:00:00', '20:00:00'), (2, 7, '06:00:00', '14:00:00');
+
+-- Products and categories (S3 Islem): 4 categories and 6 products of shop 1 (the demo shop of user 2).
+-- Products 1 to 3 are used by the demo orders: keep their ids. Product 4 has a low stock, product 6 is out of stock.
+INSERT IGNORE INTO categories (id, name, description, is_active, created_at) VALUES
+(1, 'Groceries', 'Pasta, rice, flour, oil and other dry food.', 1, '2026-10-01 09:00:00'),
+(2, 'Dairy',     'Milk, yoghurt, cheese, butter and eggs.',     1, '2026-10-01 09:00:00'),
+(3, 'Bakery',    'Bread and pastries baked every morning.',     1, '2026-10-01 09:00:00'),
+(4, 'Drinks',    'Water, juice and soft drinks.',               1, '2026-10-01 09:00:00');
+
+INSERT IGNORE INTO products (id, shop_id, category_id, name, description, price, stock, weight_grams, is_active, created_at) VALUES
+(1, 1, 2, 'Fresh milk 1 L',      'Pasteurised whole milk from a Tunisian dairy.', 1.350, 40, 1030, 1, '2026-10-13 08:00:00'),
+(2, 1, 3, 'Baguette',            'Baked this morning.',                           0.200, 60,  250, 1, '2026-10-13 08:05:00'),
+(3, 1, 2, 'Eggs, box of 6',      'Fresh eggs, medium size.',                      2.400, 25,  360, 1, '2026-10-13 08:10:00'),
+(4, 1, 4, 'Mineral water 1.5 L', 'Still natural mineral water.',                  0.750,  3, 1540, 1, '2026-10-14 09:00:00'),
+(5, 1, 1, 'Couscous 1 kg',       'Medium grain durum wheat couscous.',            2.100, 18, 1000, 1, '2026-10-14 09:10:00'),
+(6, 1, 4, 'Orange juice 1 L',    '100% pressed orange juice.',                    3.900,  0, 1050, 1, '2026-10-15 10:00:00');
