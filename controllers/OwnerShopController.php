@@ -72,6 +72,7 @@ final class OwnerShopController extends Controller
             'logoSizeMessage' => self::LOGO_SIZE_MESSAGE,
             'logoTypeMessage' => self::LOGO_TYPE_MESSAGE,
             'pageScripts' => ['js/shops.js'],
+            'pageStyles' => ['css/products.css'], // cover photo preview (S3 Islem)
         ] + $this->formState());
     }
 
@@ -115,6 +116,13 @@ final class OwnerShopController extends Controller
         } elseif ($hasFile && ($logoError = $this->logoError($file)) !== null) {
             $errors['logo'] = $logoError;
         }
+        // Cover photo of the shop page (S3 Islem): optional, same image rules as the logo.
+        $coverFile = $_FILES['cover'] ?? null;
+        $hasCover = ImageUpload::sent($coverFile);
+        if ($hasCover && ($coverError = ImageUpload::error($coverFile)) !== null) {
+            $errors['cover'] = $coverError;
+        }
+        $removeCover = !$hasCover && isset($_POST['remove_cover']) && $shop !== null && $shop->getCover() !== null;
         if ($errors) {
             $_SESSION['errors'] = $errors;
             $_SESSION['old'] = array_intersect_key($_POST, array_flip(self::FIELDS));
@@ -130,13 +138,14 @@ final class OwnerShopController extends Controller
             'lng' => $v->get('lng') !== '' ? (float) $v->get('lng') : null,
             'plan' => (int) $v->get('plan_id'),
             'logo' => $hasFile ? $this->storeLogo($file) : $shop?->getLogo(),
+            'cover' => $hasCover ? ImageUpload::store($coverFile, ShopController::LOGO_DIR) : ($removeCover ? null : $shop?->getCover()),
         ];
 
         if ($shop === null) {
             // A new shop is always pending: it appears in the front office once an administrator approves it.
             $this->db->beginTransaction();
-            $stmt = $this->db->prepare("INSERT INTO shops (owner_id, plan_id, name, description, address, phone, logo, lat, lng, status)
-                VALUES (:me, :plan, :name, :description, :address, :phone, :logo, :lat, :lng, 'pending')");
+            $stmt = $this->db->prepare("INSERT INTO shops (owner_id, plan_id, name, description, address, phone, logo, cover, lat, lng, status)
+                VALUES (:me, :plan, :name, :description, :address, :phone, :logo, :cover, :lat, :lng, 'pending')");
             $stmt->execute($args + ['me' => $me]);
             $this->saveHours((int) $this->db->lastInsertId(), $me, $hours);
             $this->db->commit();
@@ -146,11 +155,12 @@ final class OwnerShopController extends Controller
 
         // Renaming an approved shop or changing its logo sends it back to the administrator.
         $renamed = mb_strtolower($args['name']) !== mb_strtolower($shop->getName());
-        $backToPending = $shop->getStatus() === 'approved' && ($renamed || $hasFile);
+        // A new cover photo is checked by the administrator like a new logo.
+        $backToPending = $shop->getStatus() === 'approved' && ($renamed || $hasFile || $hasCover);
         $status = $backToPending ? 'pending' : $shop->getStatus();
         $this->db->beginTransaction();
         $stmt = $this->db->prepare('UPDATE shops SET plan_id = :plan, name = :name, description = :description, address = :address,
-                phone = :phone, logo = :logo, lat = :lat, lng = :lng, status = :status
+                phone = :phone, logo = :logo, cover = :cover, lat = :lat, lng = :lng, status = :status
             WHERE id = :id AND owner_id = :me');
         $stmt->execute($args + ['status' => $status, 'id' => $shop->getId(), 'me' => $me]);
         $this->saveHours($shop->getId(), $me, $hours);
@@ -158,9 +168,12 @@ final class OwnerShopController extends Controller
         if ($hasFile) {
             ShopController::deleteLogo($shop->getLogo()); // the old file is not used any more
         }
+        if ($hasCover || $removeCover) {
+            ImageUpload::delete($shop->getCover(), ShopController::LOGO_DIR);
+        }
 
         flash('success', $backToPending
-            ? 'Your shop is saved. Its new name or logo must be approved again: it is hidden from the shop list until then.'
+            ? 'Your shop is saved. Its new name, logo or cover photo must be approved again: it is hidden from the shop list until then.'
             : 'Your shop is saved.');
         $this->redirect(route('owner-shop'));
     }

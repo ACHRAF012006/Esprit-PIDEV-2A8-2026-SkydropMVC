@@ -15,6 +15,9 @@ final class ProductModel
     private string $categoryName = '';
     private string $shopName = '';
     private string $shopStatus = '';
+    private float $avgRating = 0.0;
+    private int $reviewCount = 0;
+    private ?string $mainImage = null;
 
     public function getId(): int { return $this->id; }
     public function getShopId(): int { return $this->shopId; }
@@ -29,6 +32,12 @@ final class ProductModel
     public function getCategoryName(): string { return $this->categoryName; }
     public function getShopName(): string { return $this->shopName; }
     public function getShopStatus(): string { return $this->shopStatus; }
+    /** Average of the visible reviews (0 when there is none) and their number. */
+    public function getAvgRating(): float { return $this->avgRating; }
+    public function getReviewCount(): int { return $this->reviewCount; }
+    /** File name of the main photo in uploads/products/, or null when the product has no photo. */
+    public function getMainImage(): ?string { return $this->mainImage; }
+    public function getMainImageUrl(): ?string { return $this->mainImage !== null ? url(ProductController::IMAGE_DIR . '/' . $this->mainImage) : null; }
 
     public function setId(int $id): void { $this->id = $id; }
     public function setShopId(int $shopId): void { $this->shopId = $shopId; }
@@ -43,6 +52,9 @@ final class ProductModel
     public function setCategoryName(string $categoryName): void { $this->categoryName = $categoryName; }
     public function setShopName(string $shopName): void { $this->shopName = $shopName; }
     public function setShopStatus(string $shopStatus): void { $this->shopStatus = $shopStatus; }
+    public function setAvgRating(float $avgRating): void { $this->avgRating = $avgRating; }
+    public function setReviewCount(int $reviewCount): void { $this->reviewCount = $reviewCount; }
+    public function setMainImage(?string $mainImage): void { $this->mainImage = $mainImage; }
 
     /** A row of the products table, with category_name, shop_name and shop_status from the JOINs -> ProductModel. */
     public static function fromArray(array $row): self
@@ -61,6 +73,9 @@ final class ProductModel
         $product->setCategoryName((string) ($row['category_name'] ?? ''));
         $product->setShopName((string) ($row['shop_name'] ?? ''));
         $product->setShopStatus((string) ($row['shop_status'] ?? ''));
+        $product->setAvgRating((float) ($row['avg_rating'] ?? 0));
+        $product->setReviewCount((int) ($row['review_count'] ?? 0));
+        $product->setMainImage(isset($row['main_image']) && $row['main_image'] !== '' ? (string) $row['main_image'] : null);
         return $product;
     }
 }

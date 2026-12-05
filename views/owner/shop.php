@@ -146,6 +146,16 @@ $timeInput = static fn (bool $wrong): string => str_replace('w-full', 'w-36', $w
         </div>
       </div>
     </div>
+    <?php $cover = $shop ? $shop->getCover() : null; ?>
+    <div class="mt-5">
+      <label class="<?= e((string) ($ui['label'])) ?>" for="cover"><?= e($cover === null ? 'Cover photo (optional)' : 'New cover photo (optional)') ?></label>
+      <?php if ($cover !== null) : ?>
+        <img class="pr-owner-cover" src="<?= e(url(ShopController::LOGO_DIR . '/' . $cover)) ?>" alt="Current cover photo of <?= e($shop->getName()) ?>">
+        <label class="pr-owner-photo-opt pr-owner-photo-remove"><input type="checkbox" name="remove_cover" value="1"> Remove the cover photo</label>
+      <?php endif; ?>
+      <input class="<?= e((string) ($field('cover'))) ?> pr-owner-file" type="file" id="cover" name="cover" accept="<?= e(implode(',', $logoTypes)) ?>">
+      <?= $error('cover', 'The wide photo at the top of your shop page (your shop front, your products...). JPG, PNG or WEBP, 2 MB or less, best around 1600 x 400. A new cover must be approved again.') ?>
+    </div>
     <div class="mt-5">
       <label class="<?= e((string) ($ui['label'])) ?>" for="description">Description (optional)</label>
       <textarea class="<?= e((string) ($textarea)) ?>" id="description" name="description" rows="3" data-max-length="500" maxlength="500"><?= e($value('description', $shop ? (string) $shop->getDescription() : '')) ?></textarea>

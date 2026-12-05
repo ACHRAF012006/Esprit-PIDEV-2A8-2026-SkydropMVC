@@ -78,6 +78,8 @@ return [
         'routes' => [
             ['GET', '/search', [ProductController::class, 'search'], 'search'],
             ['GET', '/products/{id}', [ProductController::class, 'product'], 'product'],
+            ['POST', '/products/{id}/reviews', [ProductReviewController::class, 'save'], 'product-review'],
+            ['POST', '/products/reviews/{id}/delete', [ProductReviewController::class, 'delete'], 'product-review-delete'],
             ['GET', '/owner/products', [OwnerProductController::class, 'index'], 'owner-products'],
             ['GET', '/owner/products/form', [OwnerProductController::class, 'form'], 'owner-product-form'],
             ['POST', '/owner/products/form', [OwnerProductController::class, 'save'], 'owner-product-form'],
@@ -97,6 +99,28 @@ return [
         ],
         'slots' => [
             'home' => ['front/home-products'],
+        ],
+    ],
+
+    // Messages between customers and shops (S3 Islem)
+    'message' => [
+        'label' => 'Messages',
+        'routes' => [
+            ['GET', '/messages', [MessageController::class, 'inbox'], 'messages'],
+            ['GET', '/messages/new', [MessageController::class, 'newForm'], 'message-new'],
+            ['POST', '/messages/new', [MessageController::class, 'start'], 'message-new'],
+            ['GET', '/messages/{id}', [MessageController::class, 'show'], 'conversation'],
+            ['POST', '/messages/{id}', [MessageController::class, 'reply'], 'conversation'],
+            ['GET', '/owner/messages', [MessageController::class, 'ownerInbox'], 'owner-messages'],
+            ['GET', '/owner/messages/{id}', [MessageController::class, 'ownerShow'], 'owner-conversation'],
+            ['POST', '/owner/messages/{id}', [MessageController::class, 'ownerReply'], 'owner-conversation'],
+        ],
+        'menu' => [
+            'front' => [['messages', 'Messages', ['customer']]],
+            'owner' => [['owner-messages', 'Messages', 'bi-chat-dots', ['shop_owner']]],
+        ],
+        'slots' => [
+            'owner-dashboard' => ['owner/messages-tile'],
         ],
     ],
 ];

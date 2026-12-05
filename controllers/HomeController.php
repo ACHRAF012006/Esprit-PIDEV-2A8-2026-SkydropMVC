@@ -9,6 +9,7 @@ final class HomeController extends Controller
 {
     public function index(): void
     {
-        $this->render('front/home', ['title' => 'SKYDROP | Local shops, delivered']);
+        // products.css: the "New products" block of the Products part uses the product cards.
+        $this->render('front/home', ['title' => 'SKYDROP | Local shops, delivered', 'pageStyles' => ['css/products.css']]);
     }
 }

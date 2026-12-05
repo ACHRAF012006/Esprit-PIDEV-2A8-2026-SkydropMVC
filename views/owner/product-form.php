@@ -13,7 +13,7 @@ $active = $old ? isset($old['is_active']) : ($product ? $product->isActive() : t
 $category = $value('category_id', $product ? (string) $product->getCategoryId() : '');
 ?>
 <div class="<?= $ui['card'] ?> p-5 sm:p-6">
-  <form method="post" action="<?= e(route('owner-product-form')) ?>" novalidate data-validate>
+  <form method="post" action="<?= e(route('owner-product-form')) ?>" enctype="multipart/form-data" novalidate data-validate>
     <?= csrf_field() ?>
     <input type="hidden" name="id" value="<?= $product ? (int) $product->getId() : 0 ?>">
     <div class="grid grid-cols-1 gap-5 sm:grid-cols-2">
@@ -58,7 +58,28 @@ $category = $value('category_id', $product ? (string) $product->getCategoryId() 
       <div class="sm:col-span-2">
         <label class="<?= $ui['label'] ?>" for="description">Description (optional)</label>
         <textarea class="<?= $field('description') ?> h-auto" id="description" name="description" rows="4" data-max-length="1000" maxlength="1000"><?= e($value('description', $product ? (string) $product->getDescription() : '')) ?></textarea>
-        <?= $error('description', 'At most 1000 characters.') ?>
+        <?= $error('description', 'At most 1000 characters. Each line becomes one bullet of "About this item" on the product page.') ?>
+      </div>
+      <div class="sm:col-span-2">
+        <span class="<?= $ui['label'] ?>">Photos (<?= count($images) ?> of <?= (int) $maxImages ?>)</span>
+        <?php if ($images) : ?>
+          <ul class="pr-owner-photos">
+            <?php foreach ($images as $i => $image) : ?>
+              <li>
+                <img src="<?= e($image->getUrl()) ?>" alt="Photo <?= $i + 1 ?> of <?= e($product->getName()) ?>">
+                <label class="pr-owner-photo-opt">
+                  <input type="radio" name="main_photo" value="<?= (int) $image->getId() ?>" <?= $i === 0 ? 'checked' : '' ?>> Main photo
+                </label>
+                <label class="pr-owner-photo-opt pr-owner-photo-remove">
+                  <input type="checkbox" name="remove_photos[]" value="<?= (int) $image->getId() ?>"> Remove
+                </label>
+              </li>
+            <?php endforeach; ?>
+          </ul>
+        <?php endif; ?>
+        <label class="<?= $ui['label'] ?> mt-3" for="photos"><?= $images ? 'Add photos (optional)' : 'Photos (optional)' ?></label>
+        <input class="<?= $field('photos') ?> pr-owner-file" type="file" id="photos" name="photos[]" multiple accept="<?= e(implode(',', $imageTypes)) ?>">
+        <?= $error('photos', 'JPG, PNG or WEBP, 2 MB or less each, ' . (int) $maxImages . ' photos at most. The main photo is shown on the product cards.') ?>
       </div>
     </div>
     <label class="mt-5 flex items-center gap-3 text-sm text-gray-700 dark:text-gray-400" for="is_active">

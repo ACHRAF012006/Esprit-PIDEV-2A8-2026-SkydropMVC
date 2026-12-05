@@ -67,7 +67,11 @@ final class OwnerProductController extends Controller
         }
         $this->render('owner/product-form', [
             'title' => ($product ? 'Edit ' . $product->getName() : 'Add a product') . ' | SKYDROP',
+            'pageStyles' => ['css/products.css'],
             'product' => $product,
+            'images' => $product ? (new ProductController())->images($product->getId()) : [],
+            'maxImages' => ProductController::MAX_IMAGES,
+            'imageTypes' => array_keys(ImageUpload::TYPES),
             'categories' => (new ProductController())->activeCategories(),
             'limits' => ['price' => self::MAX_PRICE, 'stock' => self::MAX_STOCK, 'weight_min' => self::MIN_WEIGHT, 'weight_max' => self::MAX_WEIGHT],
         ] + $this->formState());
@@ -116,7 +120,26 @@ final class OwnerProductController extends Controller
         if (!isset($errors['category_id']) && !in_array($v->get('category_id'), $activeIds, true)) {
             $errors['category_id'] = 'Choose an active category from the list.';
         }
+        // Photos: every new file is checked (type from the content, size); at most MAX_IMAGES after the removals.
+        // Only ids of THIS product's photos are kept from the form (allow-list), never another product's.
+        $current = $existing ? (new ProductController())->images($existing->getId()) : [];
+        $currentIds = array_map(static fn (ProductImageModel $i): int => $i->getId(), $current);
+        $remove = array_values(array_intersect($currentIds, array_map('intval', (array) ($_POST['remove_photos'] ?? []))));
+        $main = in_array((int) ($_POST['main_photo'] ?? 0), $currentIds, true) ? (int) $_POST['main_photo'] : 0;
+        $newFiles = ImageUpload::many($_FILES['photos'] ?? null);
+        foreach ($newFiles as $file) {
+            if (($photoError = ImageUpload::error($file)) !== null) {
+                $errors['photos'] = $photoError;
+                break;
+            }
+        }
+        if (!isset($errors['photos']) && count($current) - count($remove) + count($newFiles) > ProductController::MAX_IMAGES) {
+            $errors['photos'] = 'A product has at most ' . ProductController::MAX_IMAGES . ' photos: remove some before adding others.';
+        }
         if ($errors) {
+            if (!isset($errors['photos']) && $newFiles) {
+                $errors['photos'] = 'Choose your new photos again (the browser does not keep them after an error).';
+            }
             $_SESSION['errors'] = $errors;
             $_SESSION['old'] = array_intersect_key($_POST, array_flip(['name', 'description', 'category_id', 'price', 'stock', 'weight_grams', 'is_active']));
             $this->redirect($existing ? route('owner-product-form', ['id' => $id]) : route('owner-product-form'));
@@ -138,12 +161,14 @@ final class OwnerProductController extends Controller
                     p.stock = :stock, p.weight_grams = :weight, p.is_active = :active
                 WHERE p.id = :id AND s.owner_id = :me');
             $stmt->execute($args + ['id' => $id, 'me' => Auth::id()]);
+            $this->savePhotos($id, $remove, $newFiles, $main);
             flash('success', $args['name'] . ' is saved.');
         } else {
             // shop_id comes from the server (my shop), never from the form.
             $stmt = $this->db->prepare('INSERT INTO products (shop_id, category_id, name, description, price, stock, weight_grams, is_active)
                 VALUES (:shop, :category, :name, :description, :price, :stock, :weight, :active)');
             $stmt->execute($args + ['shop' => $shop->getId()]);
+            $this->savePhotos((int) $this->db->lastInsertId(), [], $newFiles, 0);
             flash('success', $args['name'] . ' is added to your shop.');
         }
         $this->redirect(route('owner-products'));
@@ -155,9 +180,14 @@ final class OwnerProductController extends Controller
         Auth::requireRole('shop_owner');
         Csrf::check();
         $product = $this->findMine((int) $id) ?? abort(404);
+        $images = (new ProductController())->images($product->getId());
         try {
             $stmt = $this->db->prepare('DELETE p FROM products p JOIN shops s ON s.id = p.shop_id WHERE p.id = :id AND s.owner_id = :me');
             $stmt->execute(['id' => $product->getId(), 'me' => Auth::id()]);
+            // The photo rows went with the product (ON DELETE CASCADE): their files are not used any more.
+            foreach ($images as $image) {
+                ImageUpload::delete($image->getFile(), ProductController::IMAGE_DIR);
+            }
             flash('success', $product->getName() . ' is deleted.');
         } catch (\PDOException $ex) {
             if ($ex->getCode() !== '23000') { // 23000 = a foreign key still points to this product (order lines)
@@ -243,6 +273,40 @@ final class OwnerProductController extends Controller
             flash('error', 'Your plan allows ' . $max . ' products and your shop already has ' . $count
                 . '. Delete a product or choose a higher plan to add another one.');
             $this->redirect(route('owner-products'));
+        }
+    }
+
+    /**
+     * Photos of one of MY products (the caller checked it is mine): removes the ticked ones (rows and files), saves the
+     * new CHECKED files after the others, then numbers them again 0, 1, 2... with the chosen main photo first.
+     */
+    private function savePhotos(int $productId, array $remove, array $newFiles, int $main): void
+    {
+        if (!(new ProductController())->hasTable('product_images')) {
+            return;
+        }
+        $find = $this->db->prepare('SELECT file FROM product_images WHERE id = :id AND product_id = :product');
+        $delete = $this->db->prepare('DELETE FROM product_images WHERE id = :id AND product_id = :product');
+        foreach ($remove as $imageId) {
+            $find->execute(['id' => $imageId, 'product' => $productId]);
+            $file = $find->fetchColumn();
+            $delete->execute(['id' => $imageId, 'product' => $productId]);
+            if (is_string($file)) {
+                ImageUpload::delete($file, ProductController::IMAGE_DIR);
+            }
+        }
+        $insert = $this->db->prepare('INSERT INTO product_images (product_id, file, position) VALUES (:product, :file, 99)');
+        foreach ($newFiles as $file) {
+            $insert->execute(['product' => $productId, 'file' => ImageUpload::store($file, ProductController::IMAGE_DIR)]);
+        }
+        // New order: the chosen main photo, then the others in their current order (new ones last).
+        $ids = array_map(static fn (ProductImageModel $i): int => $i->getId(), (new ProductController())->images($productId));
+        if ($main > 0 && in_array($main, $ids, true)) {
+            $ids = array_merge([$main], array_values(array_diff($ids, [$main])));
+        }
+        $order = $this->db->prepare('UPDATE product_images SET position = :position WHERE id = :id AND product_id = :product');
+        foreach ($ids as $position => $imageId) {
+            $order->execute(['position' => $position, 'id' => $imageId, 'product' => $productId]);
         }
     }
 

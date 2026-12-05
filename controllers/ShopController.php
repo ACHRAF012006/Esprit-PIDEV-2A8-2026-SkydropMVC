@@ -81,11 +81,16 @@ final class ShopController extends Controller
     public function show(string $id): void
     {
         $shop = $this->findApproved((int) $id) ?? abort(404, 'This shop does not exist or is not open on SKYDROP yet.');
+        // S3 Islem: the products come with their rating and main photo (product cards); the shop's own rating is the
+        // average of the visible reviews of its products; customers (and visitors, sent to log in) can message it.
+        $products = new ProductController();
         $this->render('front/shop', [
             'title' => $shop->getName() . ' | SKYDROP',
             'shop' => $shop,
             'hours' => $this->hoursOf($shop->getId()),
-            'products' => $this->productsOf($shop->getId()),
+            'products' => $products->ofShop($shop->getId()),
+            'shopRating' => $products->shopRating($shop->getId()),
+            'canMessage' => has_route('message-new') && !Auth::hasRole('shop_owner', 'admin', 'advertiser'),
             'lowStock' => ProductController::LOW_STOCK,
             'activeMenu' => 'shops',
             'pageStyles' => ['css/shops.css', 'css/products.css'],

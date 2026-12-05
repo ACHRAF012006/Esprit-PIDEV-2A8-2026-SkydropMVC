@@ -24,6 +24,7 @@ final class ShopModel
     private ?string $address = null;
     private ?string $phone = null;
     private ?string $logo = null;
+    private ?string $cover = null;
     private ?float $lat = null;
     private ?float $lng = null;
     private string $status = 'pending';
@@ -47,6 +48,8 @@ final class ShopModel
     public function getPhone(): ?string { return $this->phone; }
     /** File name of the logo in uploads/shops/ (ShopController::LOGO_DIR), or null when there is none. */
     public function getLogo(): ?string { return $this->logo; }
+    /** Wide cover photo of the shop page (S3 Islem), in uploads/shops/ like the logo; null when there is none. */
+    public function getCover(): ?string { return $this->cover; }
     public function getLat(): ?float { return $this->lat; }
     public function getLng(): ?float { return $this->lng; }
     public function getStatus(): string { return $this->status; }
@@ -75,6 +78,7 @@ final class ShopModel
     public function setAddress(?string $address): void { $this->address = $address; }
     public function setPhone(?string $phone): void { $this->phone = $phone; }
     public function setLogo(?string $logo): void { $this->logo = $logo; }
+    public function setCover(?string $cover): void { $this->cover = $cover; }
     public function setLat(?float $lat): void { $this->lat = $lat; }
     public function setLng(?float $lng): void { $this->lng = $lng; }
     public function setStatus(string $status): void { $this->status = $status; }
@@ -104,6 +108,7 @@ final class ShopModel
         $shop->setAddress(isset($row['address']) && $row['address'] !== '' ? (string) $row['address'] : null);
         $shop->setPhone(isset($row['phone']) && $row['phone'] !== '' ? (string) $row['phone'] : null);
         $shop->setLogo(isset($row['logo']) && $row['logo'] !== '' ? (string) $row['logo'] : null);
+        $shop->setCover(isset($row['cover']) && $row['cover'] !== '' ? (string) $row['cover'] : null);
         $shop->setLat(isset($row['lat']) ? (float) $row['lat'] : null);
         $shop->setLng(isset($row['lng']) ? (float) $row['lng'] : null);
         $shop->setStatus((string) ($row['status'] ?? 'pending'));

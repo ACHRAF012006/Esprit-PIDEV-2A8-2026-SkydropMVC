@@ -1,21 +1,55 @@
 <?php
 /**
- * S3 Islem - One product card of the front office, shared by the search page and the home block.
- * Variables: $product (ProductModel). Included inside a Bootstrap .row by front/search.php and front/home-products.php.
+ * S3 Islem - One product card of the front office (search page, home block, shop page, suggestion rows).
+ * Layout of a shop grid: main photo (or the category icon), name on 2 lines, stars and number of reviews, big price,
+ * shop and stock.
+ * Variables: $product (ProductModel); optional $cardCol (wrapper class, default a Bootstrap column of a .row),
+ * $hideShop (true on the shop's own page).
  */
+$productUrl = route('product', ['id' => $product->getId()]);
+$stock = $product->getStock();
+$photo = $product->getMainImageUrl();
 ?>
-<div class="col-sm-6 col-lg-4">
-    <div class="ds-card ds-card-row">
-        <div class="ds-card-body">
-            <p class="mb-1"><span class="ds-tag"><?= e($product->getCategoryName()) ?></span></p>
-            <h3 class="ds-card-title"><a href="<?= e(route('product', ['id' => $product->getId()])) ?>"><?= e($product->getName()) ?></a></h3>
-            <ul class="ds-meta mb-2">
-                <li><i class="bi bi-shop" aria-hidden="true"></i><?= e($product->getShopName()) ?></li>
-            </ul>
-            <p class="ds-price product-price mb-0"><?= e(ProductController::price($product->getPrice())) ?></p>
+<div class="<?= e($cardCol ?? 'col-6 col-md-4') ?>">
+    <article class="pr-card">
+        <a class="pr-card-media <?= $photo ? 'has-photo' : '' ?>" href="<?= e($productUrl) ?>" tabindex="-1" aria-hidden="true">
+            <?php if ($photo) : ?>
+                <img src="<?= e($photo) ?>" alt="" loading="lazy">
+            <?php else : ?>
+                <i class="bi <?= e(ProductController::icon($product->getCategoryName())) ?>"></i>
+                <span class="pr-card-cat"><?= e($product->getCategoryName()) ?></span>
+            <?php endif; ?>
+        </a>
+        <div class="pr-card-body">
+            <h3 class="pr-card-title"><a href="<?= e($productUrl) ?>" title="<?= e($product->getName()) ?>"><?= e($product->getName()) ?></a></h3>
+            <?php if ($product->getReviewCount() > 0) : ?>
+                <a class="pr-rating" href="<?= e($productUrl) ?>#reviews">
+                    <span class="pr-rating-num"><?= e(number_format($product->getAvgRating(), 1)) ?></span>
+                    <?php $rating = $product->getAvgRating(); require VIEW_PATH . '/partials/stars.php'; ?>
+                    <span class="pr-rating-count">(<?= (int) $product->getReviewCount() ?>)</span>
+                </a>
+            <?php else : ?>
+                <p class="pr-rating pr-rating-none">No reviews yet</p>
+            <?php endif; ?>
+            <?php if (empty($hideShop)) : ?>
+                <p class="pr-card-shop"><i class="bi bi-shop" aria-hidden="true"></i>
+                    <?php if (has_route('shop')) : ?>
+                        <a href="<?= e(route('shop', ['id' => $product->getShopId()])) ?>"><?= e($product->getShopName()) ?></a>
+                    <?php else : ?>
+                        <?= e($product->getShopName()) ?>
+                    <?php endif; ?>
+                </p>
+            <?php endif; ?>
+            <?php $amount = $product->getPrice(); $priceClass = ''; require VIEW_PATH . '/partials/price.php'; ?>
+            <p class="pr-card-stock">
+                <?php if ($stock <= 0) : ?>
+                    <span class="pr-out">Out of stock</span>
+                <?php elseif ($stock <= ProductController::LOW_STOCK) : ?>
+                    <span class="pr-low">Only <?= (int) $stock ?> left in stock</span>
+                <?php else : ?>
+                    <span class="pr-in">In stock</span>
+                <?php endif; ?>
+            </p>
         </div>
-        <div class="ds-card-footer">
-            <a href="<?= e(route('product', ['id' => $product->getId()])) ?>">See the product</a>
-        </div>
-    </div>
+    </article>
 </div>

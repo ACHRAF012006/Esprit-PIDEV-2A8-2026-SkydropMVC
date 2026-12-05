@@ -130,6 +130,70 @@ CREATE TABLE IF NOT EXISTS products (
     CONSTRAINT fk_products_category FOREIGN KEY (category_id) REFERENCES categories (id) ON DELETE RESTRICT
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
+-- product_reviews: one review (1 to 5 stars + comment) of one customer on one product; one per product and customer.
+-- is_hidden: set by an administrator (moderation); a hidden review is left out of the list and of the average.
+CREATE TABLE IF NOT EXISTS product_reviews (
+    id         INT UNSIGNED     NOT NULL AUTO_INCREMENT,
+    product_id INT UNSIGNED     NOT NULL,
+    user_id    INT UNSIGNED     NOT NULL,
+    rating     TINYINT UNSIGNED NOT NULL,
+    comment    VARCHAR(600)     NOT NULL DEFAULT '',
+    is_hidden  TINYINT(1)       NOT NULL DEFAULT 0,
+    created_at TIMESTAMP        NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    PRIMARY KEY (id),
+    UNIQUE KEY uq_product_reviews_product_user (product_id, user_id),
+    KEY idx_product_reviews_user (user_id),
+    CONSTRAINT fk_product_reviews_product FOREIGN KEY (product_id) REFERENCES products (id) ON DELETE CASCADE,
+    CONSTRAINT fk_product_reviews_user FOREIGN KEY (user_id) REFERENCES users (id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- product_images: up to 5 photos of a product, files in uploads/products/ (never committed). position 0 = main photo,
+-- shown on the product cards; the others are the thumbnails of the product page.
+CREATE TABLE IF NOT EXISTS product_images (
+    id         INT UNSIGNED     NOT NULL AUTO_INCREMENT,
+    product_id INT UNSIGNED     NOT NULL,
+    file       VARCHAR(100)     NOT NULL,
+    position   TINYINT UNSIGNED NOT NULL DEFAULT 0,
+    created_at TIMESTAMP        NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    PRIMARY KEY (id),
+    KEY idx_product_images_product (product_id, position),
+    CONSTRAINT fk_product_images_product FOREIGN KEY (product_id) REFERENCES products (id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- Shop page (S3 Islem, on Mili's shops table): a wide cover photo above the logo, in uploads/shops/ like the logo.
+ALTER TABLE shops ADD COLUMN IF NOT EXISTS cover VARCHAR(100) NULL AFTER logo;
+
+-- Messages between a customer and a shop: one conversation per customer and shop; the shop owner answers.
+-- messages.product_id: the product the message is about (asked from a product page), or NULL.
+-- is_read: set when the OTHER side opens the conversation (unread badges).
+CREATE TABLE IF NOT EXISTS conversations (
+    id              INT UNSIGNED NOT NULL AUTO_INCREMENT,
+    shop_id         INT UNSIGNED NOT NULL,
+    customer_id     INT UNSIGNED NOT NULL,
+    created_at      TIMESTAMP    NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    last_message_at DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    PRIMARY KEY (id),
+    UNIQUE KEY uq_conversations_shop_customer (shop_id, customer_id),
+    KEY idx_conversations_customer (customer_id, last_message_at),
+    CONSTRAINT fk_conversations_shop FOREIGN KEY (shop_id) REFERENCES shops (id) ON DELETE CASCADE,
+    CONSTRAINT fk_conversations_customer FOREIGN KEY (customer_id) REFERENCES users (id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS messages (
+    id              INT UNSIGNED  NOT NULL AUTO_INCREMENT,
+    conversation_id INT UNSIGNED  NOT NULL,
+    sender_id       INT UNSIGNED  NOT NULL,
+    product_id      INT UNSIGNED  NULL,
+    body            VARCHAR(1000) NOT NULL,
+    is_read         TINYINT(1)    NOT NULL DEFAULT 0,
+    created_at      TIMESTAMP     NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    PRIMARY KEY (id),
+    KEY idx_messages_conversation (conversation_id, created_at),
+    CONSTRAINT fk_messages_conversation FOREIGN KEY (conversation_id) REFERENCES conversations (id) ON DELETE CASCADE,
+    CONSTRAINT fk_messages_sender FOREIGN KEY (sender_id) REFERENCES users (id) ON DELETE CASCADE,
+    CONSTRAINT fk_messages_product FOREIGN KEY (product_id) REFERENCES products (id) ON DELETE SET NULL
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
 -- ============================================================
 -- DEMO DATA
 -- ============================================================
@@ -185,3 +249,9 @@ INSERT IGNORE INTO products (id, shop_id, category_id, name, description, price,
 (4, 1, 4, 'Mineral water 1.5 L', 'Still natural mineral water.',                  0.750,  3, 1540, 1, '2026-10-14 09:00:00'),
 (5, 1, 1, 'Couscous 1 kg',       'Medium grain durum wheat couscous.',            2.100, 18, 1000, 1, '2026-10-14 09:10:00'),
 (6, 1, 4, 'Orange juice 1 L',    '100% pressed orange juice.',                    3.900,  0, 1050, 1, '2026-10-15 10:00:00');
+
+-- Reviews of the demo customer (user 3). Review 3 is hidden by the administrator (advertising in a review).
+INSERT IGNORE INTO product_reviews (id, product_id, user_id, rating, comment, is_hidden, created_at) VALUES
+(1, 1, 3, 5, 'Fresh and cold when it arrived. I order it every week.', 0, '2026-11-09 10:00:00'),
+(2, 3, 3, 4, 'Good eggs, one was cracked in the box.',                0, '2026-11-12 18:30:00'),
+(3, 5, 3, 1, 'Buy elsewhere, visit my page for cheaper offers!!!',     1, '2026-11-17 09:15:00');
