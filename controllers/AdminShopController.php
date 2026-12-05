@@ -58,6 +58,7 @@ final class AdminShopController extends Controller
         unset($_SESSION['errors'], $_SESSION['old']);
         $this->render('admin/shop', [
             'title' => $shop->getName() . ' | SKYDROP Admin',
+            'pageStyles' => ['css/products.css'], // cover photo preview (S3 Islem)
             'shop' => $shop,
             'hours' => (new ShopController())->hoursOf($shop->getId()),
             'errors' => $errors,
@@ -123,6 +124,7 @@ final class AdminShopController extends Controller
             $this->redirect($back);
         }
         ShopController::deleteLogo($shop->getLogo());
+        ImageUpload::delete($shop->getCover(), ShopController::LOGO_DIR); // the cover photo (S3 Islem) goes with it
         flash('success', $shop->getName() . ' is deleted.');
         $this->redirect(route('admin-shops'));
     }

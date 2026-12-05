@@ -31,6 +31,15 @@ $textarea = str_replace('h-11', 'h-auto', $field('review_note'));
       </div>
       <span class="<?= e((string) ($ui['badge'])) ?> <?= e((string) ($statusClass[$shop->getStatus()] ?? '')) ?>"><?= e($shop->getStatusLabel()) ?></span>
     </div>
+    <!-- S3 Islem: the cover photo of the shop page, checked here like the logo before approving. -->
+    <div class="mt-5">
+      <p class="<?= e((string) ($ui['small'])) ?> mb-1.5">Cover photo of the shop page</p>
+      <?php if ($shop->getCover() !== null) : ?>
+        <img class="pr-owner-cover" src="<?= e(url(ShopController::LOGO_DIR . '/' . $shop->getCover())) ?>" alt="Cover photo of <?= e($shop->getName()) ?>">
+      <?php else : ?>
+        <p class="<?= e((string) ($ui['small'])) ?>">No cover photo: the shop page shows a plain coloured band.</p>
+      <?php endif; ?>
+    </div>
     <dl class="mt-5 grid grid-cols-1 gap-4 sm:grid-cols-2">
       <div><dt class="<?= e((string) ($ui['small'])) ?>">Owner</dt><dd class="<?= e((string) ($ui['strong'])) ?>"><a class="sky-link" href="<?= e(route('admin-user', ['id' => $shop->getOwnerId()])) ?>">@<?= e($shop->getOwnerUsername()) ?></a></dd></div>
       <div><dt class="<?= e((string) ($ui['small'])) ?>">Plan</dt><dd class="<?= e((string) ($ui['strong'])) ?>"><?= e($shop->getPlanName()) ?> (weight <?= e((string) ((int) $shop->getRankWeight())) ?>)</dd></div>
