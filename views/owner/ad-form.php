@@ -99,6 +99,18 @@ $needsImage = $ad === null || $ad->getImage() === null;
       <span class="<?= $ui['small'] ?>">The server computes the final price again when you save. You pay only after an administrator approves the ad.</span>
     </div>
 
+    <?php if ($fee !== null) : ?>
+      <div class="ads-price mt-3 rounded-xl border border-gray-200 px-4 py-3 dark:border-white/5">
+        <span class="<?= $ui['small'] ?>">Creation fee <span class="simulation-badge">Simulation</span></span>
+        <span class="<?= $ui['strong'] ?>"><?= e(money($fee)) ?>, taken from your wallet when you send the ad</span>
+        <span class="<?= $ui['small'] ?>">Your wallet: <?= e(money($balance)) ?>. The fee is not given back if the ad is rejected or deleted.</span>
+        <?php if ($balance < $fee) : ?>
+          <p class="ds-note mt-2"><strong>Not enough money.</strong> Top up your wallet first:
+            <a class="sky-link" href="<?= e(route('my-wallet')) ?>">My wallet</a>.</p>
+        <?php endif; ?>
+      </div>
+    <?php endif; ?>
+
     <div class="mt-6 flex flex-wrap items-center gap-3">
       <button type="submit" class="<?= $ui['primary'] ?>"><?= $ad ? 'Save and send for approval' : 'Send the ad for approval' ?></button>
       <a class="<?= $ui['outline'] ?>" href="<?= e(route('owner-ads')) ?>">Cancel</a>
