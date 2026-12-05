@@ -25,6 +25,7 @@ final class WalletController extends Controller
         'order_refund' => 'Cancelled order refunded',
         'order_income' => 'Delivered order received',
         'ad_payment' => 'Ad paid',
+        'ad_fee' => 'Ad creation fee', // S5 Karim: taken when an ad is created (OwnerAdController::save())
     ];
     private const ROLES = ['customer', 'shop_owner', 'advertiser', 'admin'];
     private const HISTORY = 50;
@@ -206,6 +207,17 @@ final class WalletController extends Controller
     // =================================================================================================
     // FOR THE OTHER PAGES
     // =================================================================================================
+
+    /**
+     * S5 Karim - The creation fee of an ad (OwnerAdController::save()): takes $fee out of the wallet, kind 'ad_fee'.
+     * Call it inside the caller's transaction (same PDO connection), so the ad and its fee are saved together.
+     * Returns the new balance, or null when the wallet has not enough money (nothing is taken).
+     * The UNIQUE (kind, ad_id) key stops the same ad from paying its fee twice.
+     */
+    public function chargeAdFee(int $userId, int $adId, float $fee, string $ref): ?float
+    {
+        return $this->move($userId, 'ad_fee', -$fee, null, $adId, $ref);
+    }
 
     /** The balance of an account; 0 when it never used its wallet. */
     public function balanceOf(int $userId): float
