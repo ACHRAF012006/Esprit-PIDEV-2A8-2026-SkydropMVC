@@ -123,4 +123,39 @@ return [
             'owner-dashboard' => ['owner/messages-tile'],
         ],
     ],
+
+    // Delivery types, vehicles and addresses (S6 Hedi)
+    'delivery' => [
+        'label' => 'Delivery',
+        'routes' => [
+            // Admin: delivery types
+            ['GET', '/admin/delivery-types', [AdminDeliveryTypeController::class, 'index'], 'admin-delivery-types'],
+            ['GET', '/admin/delivery-types/form', [AdminDeliveryTypeController::class, 'form'], 'admin-delivery-type-form'],
+            ['POST', '/admin/delivery-types/form', [AdminDeliveryTypeController::class, 'save'], 'admin-delivery-type-form'],
+            ['POST', '/admin/delivery-types/{id}/delete', [AdminDeliveryTypeController::class, 'delete'], 'admin-delivery-type-delete'],
+            // Admin: vehicles
+            ['GET', '/admin/vehicles', [AdminVehicleController::class, 'index'], 'admin-vehicles'],
+            ['GET', '/admin/vehicles/form', [AdminVehicleController::class, 'form'], 'admin-vehicle-form'],
+            ['POST', '/admin/vehicles/form', [AdminVehicleController::class, 'save'], 'admin-vehicle-form'],
+            ['POST', '/admin/vehicles/{id}/status', [AdminVehicleController::class, 'changeStatus'], 'admin-vehicle-status'],
+            ['POST', '/admin/vehicles/{id}/delete', [AdminVehicleController::class, 'delete'], 'admin-vehicle-delete'],
+            // Customer: my addresses
+            ['GET', '/my-addresses', [AddressController::class, 'index'], 'my-addresses'],
+            ['GET', '/my-addresses/form', [AddressController::class, 'form'], 'my-address-form'],
+            ['POST', '/my-addresses/form', [AddressController::class, 'save'], 'my-address-form'],
+            ['POST', '/my-addresses/{id}/default', [AddressController::class, 'makeDefault'], 'my-address-default'],
+            ['POST', '/my-addresses/{id}/delete', [AddressController::class, 'delete'], 'my-address-delete'],
+            // Customer: which delivery types can serve one of my addresses
+            ['GET', '/delivery/options', [DeliveryController::class, 'options'], 'delivery-options'],
+        ],
+        'menu' => [
+            'front' => [['my-addresses', 'My addresses', ['customer']]],
+            'owner' => [],
+            'admin' => [['admin-vehicles', 'Vehicles', 'bi-truck'], ['admin-delivery-types', 'Delivery types', 'bi-tags']],
+        ],
+        'slots' => [
+            'profile' => ['front/profile-addresses'],
+            'admin-dashboard' => ['admin/fleet-tile'],
+        ],
+    ],
 ];

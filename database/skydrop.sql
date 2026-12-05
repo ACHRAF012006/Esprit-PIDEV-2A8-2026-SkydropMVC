@@ -38,6 +38,55 @@ CREATE TABLE IF NOT EXISTS login_attempts (
     KEY idx_login_attempts_email (email, attempted_at)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
+-- Delivery types, vehicles and addresses (S6 Hedi)
+-- A delivery type (Drone, Smart electric car): what it can carry, how far, and its price.
+CREATE TABLE IF NOT EXISTS delivery_types (
+    id               INT UNSIGNED  NOT NULL AUTO_INCREMENT,
+    name             VARCHAR(60)   NOT NULL,
+    kind             ENUM('drone','electric_car') NOT NULL,
+    max_weight_grams INT UNSIGNED  NOT NULL,
+    max_distance_km  DECIMAL(6,2)  NOT NULL,
+    base_fee         DECIMAL(10,3) NOT NULL,
+    fee_per_km       DECIMAL(10,3) NOT NULL,
+    is_active        TINYINT(1)    NOT NULL DEFAULT 1,
+    created_at       DATETIME      NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    PRIMARY KEY (id),
+    UNIQUE KEY uq_delivery_types_name (name)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- A vehicle of the fleet (D-01, C-01...). type_id links it to its delivery type (the JOIN of the vehicles list).
+CREATE TABLE IF NOT EXISTS vehicles (
+    id              INT UNSIGNED NOT NULL AUTO_INCREMENT,
+    type_id         INT UNSIGNED NOT NULL,
+    code            VARCHAR(12)  NOT NULL,
+    status          ENUM('idle','busy','maintenance') NOT NULL DEFAULT 'idle',
+    battery_percent TINYINT UNSIGNED NOT NULL DEFAULT 100,
+    base_name       VARCHAR(60)  NOT NULL,
+    base_lat        DECIMAL(9,6) NOT NULL,
+    base_lng        DECIMAL(9,6) NOT NULL,
+    created_at      DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    PRIMARY KEY (id),
+    UNIQUE KEY uq_vehicles_code (code),
+    KEY idx_vehicles_type (type_id),
+    CONSTRAINT fk_vehicles_type FOREIGN KEY (type_id) REFERENCES delivery_types (id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- An address of a customer (at most 5, exactly one default). Deleting the account deletes its addresses.
+CREATE TABLE IF NOT EXISTS addresses (
+    id         INT UNSIGNED NOT NULL AUTO_INCREMENT,
+    user_id    INT UNSIGNED NOT NULL,
+    label      VARCHAR(40)  NOT NULL,
+    street     VARCHAR(120) NOT NULL,
+    city       VARCHAR(60)  NOT NULL,
+    lat        DECIMAL(9,6) NOT NULL,
+    lng        DECIMAL(9,6) NOT NULL,
+    is_default TINYINT(1)   NOT NULL DEFAULT 0,
+    created_at DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    PRIMARY KEY (id),
+    KEY idx_addresses_user (user_id),
+    CONSTRAINT fk_addresses_user FOREIGN KEY (user_id) REFERENCES users (id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
 -- Shops and plan tiers (S2 Mili)
 -- shop_plans: the tiers a shop can choose. rank_weight orders the front list (higher = shown first).
 CREATE TABLE IF NOT EXISTS shop_plans (
@@ -255,3 +304,18 @@ INSERT IGNORE INTO product_reviews (id, product_id, user_id, rating, comment, is
 (1, 1, 3, 5, 'Fresh and cold when it arrived. I order it every week.', 0, '2026-11-09 10:00:00'),
 (2, 3, 3, 4, 'Good eggs, one was cracked in the box.',                0, '2026-11-12 18:30:00'),
 (3, 5, 3, 1, 'Buy elsewhere, visit my page for cheaper offers!!!',     1, '2026-11-17 09:15:00');
+
+-- Delivery types, vehicles and addresses (S6 Hedi)
+INSERT IGNORE INTO delivery_types (id, name, kind, max_weight_grams, max_distance_km, base_fee, fee_per_km, is_active, created_at) VALUES
+(1, 'Drone',              'drone',        2000,  8.00,  3.000, 0.500, 1, '2026-11-01 09:00:00'),
+(2, 'Smart electric car', 'electric_car', 30000, 25.00, 4.000, 0.300, 1, '2026-11-01 09:00:00');
+
+INSERT IGNORE INTO vehicles (id, type_id, code, status, battery_percent, base_name, base_lat, base_lng, created_at) VALUES
+(1, 1, 'D-01', 'idle', 90, 'Base Tunis Centre', 36.806500, 10.181500, '2026-11-01 09:00:00'),
+(2, 1, 'D-02', 'busy', 75, 'Base Tunis Centre', 36.806500, 10.181500, '2026-11-01 09:00:00'),
+(3, 2, 'C-01', 'idle', 60, 'Base Tunis Centre', 36.806500, 10.181500, '2026-11-01 09:00:00');
+
+-- Customer 3: home (default, close: drone and car) and work in La Marsa (far: car only).
+INSERT IGNORE INTO addresses (id, user_id, label, street, city, lat, lng, is_default, created_at) VALUES
+(1, 3, 'Home', '12 Avenue Habib Bourguiba', 'Tunis',    36.799800, 10.186000, 1, '2026-11-02 18:20:00'),
+(2, 3, 'Work', '5 Rue du Maroc',            'La Marsa', 36.878200, 10.324700, 0, '2026-11-02 18:25:00');
