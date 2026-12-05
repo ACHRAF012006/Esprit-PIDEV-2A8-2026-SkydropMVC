@@ -46,6 +46,9 @@ final class AdModel
         'transfer' => 'Bank transfer',
     ];
 
+    /** Labels of every payment_method that can be stored: the methods above, and 'wallet' (paid from My wallet, Mili). */
+    public const PAYMENT_LABELS = self::PAYMENT_METHODS + ['wallet' => 'SKYDROP wallet'];
+
     private int $id = 0;
     private int $advertiserId = 0;
     private int $placementId = 0;
@@ -100,7 +103,7 @@ final class AdModel
     /** The label of the status, for example "Pending". */
     public function getStatusLabel(): string { return self::STATUSES[$this->status] ?? $this->status; }
     public function getStatusHelp(): string { return self::STATUS_HELP[$this->status] ?? ''; }
-    public function getPaymentMethodLabel(): string { return self::PAYMENT_METHODS[$this->paymentMethod ?? ''] ?? ''; }
+    public function getPaymentMethodLabel(): string { return self::PAYMENT_LABELS[$this->paymentMethod ?? ''] ?? ''; }
 
     public function setId(int $id): void { $this->id = $id; }
     public function setAdvertiserId(int $advertiserId): void { $this->advertiserId = $advertiserId; }
