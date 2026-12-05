@@ -57,6 +57,7 @@ return [
             ['GET', '/shops/{id}', [ShopController::class, 'show'], 'shop'],
             ['GET', '/owner/shop', [OwnerShopController::class, 'form'], 'owner-shop'],
             ['POST', '/owner/shop', [OwnerShopController::class, 'save'], 'owner-shop'],
+            ['GET', '/owner/sales', [OwnerSalesController::class, 'index'], 'owner-sales'],
             ['GET', '/admin/shops', [AdminShopController::class, 'index'], 'admin-shops'],
             ['GET', '/admin/shops/{id}', [AdminShopController::class, 'show'], 'admin-shop'],
             ['POST', '/admin/shops/{id}/approve', [AdminShopController::class, 'approve'], 'admin-shop-approve'],
@@ -69,11 +70,11 @@ return [
         ],
         'menu' => [
             'front' => [['shops', 'Shops']],
-            'owner' => [['owner-shop', 'My shop', 'bi-shop', ['shop_owner', 'admin']]],
+            'owner' => [['owner-shop', 'My shop', 'bi-shop', ['shop_owner', 'admin']], ['owner-sales', 'My sales', 'bi-graph-up', ['shop_owner']]],
             'admin' => [['admin-shops', 'Shops', 'bi-shop'], ['admin-plans', 'Plan tiers', 'bi-layers']],
         ],
         'slots' => [
-            'owner-dashboard' => ['owner/shop-tile'],
+            'owner-dashboard' => ['owner/shop-tile', 'owner/sales-tile'],
             'admin-dashboard' => ['admin/shop-approvals'],
         ],
     ],
