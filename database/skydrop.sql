@@ -437,13 +437,14 @@ CREATE TABLE IF NOT EXISTS wallets (
 -- Every movement of a wallet: + money in, - money out, and the balance after it (the history of the account).
 -- kind: top_up (simulated card or D17), order_payment (a customer pays an order of Zamel's orders table),
 -- order_refund (that order was cancelled: the money comes back), order_income (a shop owner receives a delivered
--- order paid online), ad_payment (an advertiser or a shop owner pays an ad of Karim's ads table).
+-- order paid online), ad_payment (an advertiser or a shop owner pays an ad of Karim's ads table),
+-- ad_fee (S5 Karim: the creation fee of an ad, taken when the ad is created).
 -- The UNIQUE keys stop the same order (or ad) from being paid, refunded or received twice: MariaDB allows many NULLs,
 -- so top-ups (no order, no ad) are never blocked. Deleting an order or an ad keeps the movement (SET NULL).
 CREATE TABLE IF NOT EXISTS wallet_movements (
     id            INT UNSIGNED  NOT NULL AUTO_INCREMENT,
     user_id       INT UNSIGNED  NOT NULL,
-    kind          ENUM('top_up', 'order_payment', 'order_refund', 'order_income', 'ad_payment') NOT NULL,
+    kind          ENUM('top_up', 'order_payment', 'order_refund', 'order_income', 'ad_payment', 'ad_fee') NOT NULL,
     amount        DECIMAL(10,3) NOT NULL,
     balance_after DECIMAL(10,3) NOT NULL,
     order_id      INT UNSIGNED  NULL,
@@ -459,6 +460,9 @@ CREATE TABLE IF NOT EXISTS wallet_movements (
     CONSTRAINT fk_wallet_movements_ad FOREIGN KEY (ad_id) REFERENCES ads (id) ON DELETE SET NULL,
     CONSTRAINT chk_wallet_movements_amount CHECK (amount <> 0)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- Ads (S5 Karim): a database installed before the creation fee existed gets the kind 'ad_fee' too (running it again changes nothing).
+ALTER TABLE wallet_movements MODIFY kind ENUM('top_up', 'order_payment', 'order_refund', 'order_income', 'ad_payment', 'ad_fee') NOT NULL;
 
 -- ============================================================
 -- DEMO DATA
