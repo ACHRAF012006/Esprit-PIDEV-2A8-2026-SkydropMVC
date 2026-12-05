@@ -88,6 +88,7 @@ final class AdminUserController extends Controller
         $this->render('admin/user', [
             'title' => $user->getFullName() . ' | SKYDROP Admin',
             'user' => $user,
+            'activity' => (new UserActivityController())->forUser($user->getId()),
             'me' => (int) Auth::id(),
         ] + $this->formState());
     }
@@ -165,6 +166,7 @@ final class AdminUserController extends Controller
             }
             $stmt = $this->db->prepare($sql . ' WHERE id = :id');
             $stmt->execute($args + ['id' => $id]);
+            (new UserActivityController())->record((int) Auth::id(), $id, 'updated', $v->get('full_name') . ($existing->getRole() !== $v->get('role') ? ', ' . $existing->getRole() . ' -> ' . $v->get('role') : ''));
             flash('success', $v->get('full_name') . ' is saved.');
         } else {
             // A first password given by the admin: the user must choose their own at the first login.
@@ -172,6 +174,7 @@ final class AdminUserController extends Controller
                 VALUES (:full_name, :username, :email, :phone, :role, :active, :password, 1)');
             $stmt->execute($args + ['password' => password_hash($password, PASSWORD_DEFAULT)]);
             $id = (int) $this->db->lastInsertId();
+            (new UserActivityController())->record((int) Auth::id(), $id, 'created', $v->get('full_name') . ' (@' . $v->get('username') . '), ' . $v->get('role'));
             flash('success', $v->get('full_name') . ' is added. They choose their own password at their first login.');
         }
         $this->redirect(route('admin-user', ['id' => $id]));
@@ -187,6 +190,7 @@ final class AdminUserController extends Controller
             $this->redirect(route('admin-user', ['id' => $user->getId()]));
         }
         $deleted = (new AuthController())->deleteOrDeactivate($user->getId());
+        (new UserActivityController())->record((int) Auth::id(), $deleted ? null : $user->getId(), $deleted ? 'deleted' : 'deactivated', $user->getFullName() . ' (@' . $user->getUsername() . ')' . ($deleted ? '' : ', still used by other records'));
         flash('success', $deleted
             ? $user->getFullName() . ' is deleted.'
             : $user->getFullName() . ' is still used by other records (shop, orders...), so the account is deactivated instead.');
@@ -207,6 +211,7 @@ final class AdminUserController extends Controller
         } else {
             $stmt = $this->db->prepare('UPDATE users SET is_active = :active WHERE id = :id');
             $stmt->execute(['active' => $user->isActive() ? 0 : 1, 'id' => $user->getId()]);
+            (new UserActivityController())->record((int) Auth::id(), $user->getId(), $user->isActive() ? 'deactivated' : 'activated', $user->getFullName() . ' (@' . $user->getUsername() . ')');
             flash('success', $user->getFullName() . ($user->isActive() ? ' is deactivated.' : ' is active again.'));
         }
         $this->redirect($this->backToList());
@@ -225,6 +230,7 @@ final class AdminUserController extends Controller
         } else {
             $stmt = $this->db->prepare('UPDATE users SET role = :role WHERE id = :id');
             $stmt->execute(['role' => $role, 'id' => $user->getId()]);
+            (new UserActivityController())->record((int) Auth::id(), $user->getId(), 'role_changed', $user->getRole() . ' -> ' . $role);
             flash('success', $user->getFullName() . ' is now: ' . UserModel::ROLES[$role] . '.');
         }
         $this->redirect($this->backToList());
@@ -251,6 +257,7 @@ final class AdminUserController extends Controller
         }
         $stmt = $this->db->prepare('UPDATE users SET password = :password, must_change_password = :must WHERE id = :id');
         $stmt->execute(['password' => password_hash($password, PASSWORD_DEFAULT), 'must' => $user->getId() === Auth::id() ? 0 : 1, 'id' => $user->getId()]);
+        (new UserActivityController())->record((int) Auth::id(), $user->getId(), 'password_reset', $user->getId() === Auth::id() ? 'Own password' : 'Temporary password, changed at the next login');
         flash('success', 'New password saved for ' . $user->getFullName() . '. Give it to them: they choose their own at the next login.');
         $this->redirect(route('admin-user', ['id' => $user->getId()]));
     }
@@ -287,9 +294,13 @@ final class AdminUserController extends Controller
         // Only the ids that still exist (an account may have been deleted in another tab).
         if ($ids) {
             [$in, $args] = $this->inList($ids);
-            $stmt = $this->db->prepare('SELECT id FROM users WHERE id IN ' . $in);
+            $stmt = $this->db->prepare('SELECT id, full_name, username FROM users WHERE id IN ' . $in);
             $stmt->execute($args);
-            $ids = array_map('intval', $stmt->fetchAll(\PDO::FETCH_COLUMN));
+            $names = [];
+            foreach ($stmt->fetchAll() as $row) {
+                $names[(int) $row['id']] = $row['full_name'] . ' (@' . $row['username'] . ')'; // for the activity log
+            }
+            $ids = array_keys($names);
         }
         if (!$ids) {
             $errors['ids'] = 'Select at least one account.';
@@ -303,10 +314,14 @@ final class AdminUserController extends Controller
         if ($action === 'delete') {
             // The single delete's logic: an account still used by other tables is deactivated instead.
             $auth = new AuthController();
+            $log = new UserActivityController();
             $deleted = 0;
             foreach ($ids as $id) {
                 if ($auth->deleteOrDeactivate($id)) {
                     $deleted++;
+                    $log->record($me, null, 'deleted', $names[$id] . ', bulk action');
+                } else {
+                    $log->record($me, $id, 'deactivated', $names[$id] . ', still used by other records, bulk action');
                 }
             }
             $kept = count($ids) - $deleted;
@@ -321,6 +336,10 @@ final class AdminUserController extends Controller
             [$in, $args] = $this->inList($ids);
             $stmt = $this->db->prepare('UPDATE users SET is_active = :active WHERE id IN ' . $in);
             $stmt->execute($args + ['active' => $action === 'activate' ? 1 : 0]);
+            $log = new UserActivityController();
+            foreach ($ids as $id) {
+                $log->record($me, $id, $action === 'activate' ? 'activated' : 'deactivated', $names[$id] . ', bulk action');
+            }
             flash('success', self::accounts(count($ids)) . ($action === 'activate' ? ' activated.' : ' deactivated.'));
         }
         $this->redirect($back);

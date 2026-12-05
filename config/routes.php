@@ -35,12 +35,17 @@ return [
             ['POST', '/admin/users/{id}/password', [AdminUserController::class, 'setPassword'], 'admin-user-password'],
             ['POST', '/admin/users/{id}/toggle', [AdminUserController::class, 'toggle'], 'admin-user-toggle'],
             ['POST', '/admin/users/{id}/role', [AdminUserController::class, 'changeRole'], 'admin-user-role'],
+            ['GET', '/password/forgot', [PasswordResetController::class, 'requestForm'], 'password-forgot'],
+            ['POST', '/password/forgot', [PasswordResetController::class, 'request'], 'password-forgot'],
+            ['GET', '/password/reset', [PasswordResetController::class, 'resetForm'], 'password-reset'],
+            ['POST', '/password/reset', [PasswordResetController::class, 'reset'], 'password-reset'],
             ['POST', '/admin/users/bulk', [AdminUserController::class, 'bulk'], 'admin-users-bulk'],
+            ['GET', '/admin/activity', [UserActivityController::class, 'index'], 'admin-activity'],
         ],
         'menu' => [
             'front' => [],
             'owner' => [['owner-dashboard', 'Overview', 'bi-grid']],
-            'admin' => [['admin-dashboard', 'Overview', 'bi-grid'], ['admin-users', 'Users', 'bi-people']],
+            'admin' => [['admin-dashboard', 'Overview', 'bi-grid'], ['admin-users', 'Users', 'bi-people'], ['admin-activity', 'Activity', 'bi-clock-history']],
         ],
         'slots' => [],
     ],
@@ -156,6 +161,30 @@ return [
         'slots' => [
             'profile' => ['front/profile-addresses'],
             'admin-dashboard' => ['admin/fleet-tile'],
+        ],
+    ],
+
+    // Coupons and coupon types (S1 Achref)
+    'coupon' => [
+        'label' => 'Coupons',
+        'routes' => [
+            ['GET', '/offers', [CouponController::class, 'offers'], 'offers'],
+            ['GET', '/admin/coupon-types', [AdminCouponTypeController::class, 'index'], 'admin-coupon-types'],
+            ['GET', '/admin/coupon-types/form', [AdminCouponTypeController::class, 'form'], 'admin-coupon-type-form'],
+            ['POST', '/admin/coupon-types/form', [AdminCouponTypeController::class, 'save'], 'admin-coupon-type-form'],
+            ['POST', '/admin/coupon-types/{id}/delete', [AdminCouponTypeController::class, 'delete'], 'admin-coupon-type-delete'],
+            ['GET', '/admin/coupons', [AdminCouponController::class, 'index'], 'admin-coupons'],
+            ['GET', '/admin/coupons/form', [AdminCouponController::class, 'form'], 'admin-coupon-form'],
+            ['POST', '/admin/coupons/form', [AdminCouponController::class, 'save'], 'admin-coupon-form'],
+            ['POST', '/admin/coupons/{id}/toggle', [AdminCouponController::class, 'toggle'], 'admin-coupon-toggle'],
+            ['POST', '/admin/coupons/{id}/delete', [AdminCouponController::class, 'delete'], 'admin-coupon-delete'],
+        ],
+        'menu' => [
+            'front' => [['offers', 'Offers']],
+            'admin' => [['admin-coupons', 'Coupons', 'bi-ticket-perforated'], ['admin-coupon-types', 'Coupon types', 'bi-tags']],
+        ],
+        'slots' => [
+            'profile' => ['front/profile-coupons'],
         ],
     ],
 ];
