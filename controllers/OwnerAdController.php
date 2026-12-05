@@ -5,6 +5,7 @@
  * List, detail, create, edit, delete, simulated payment and statistics (views, clicks, click-through rate).
  *
  * Business rules checked here:
+ *   - creating an ad costs CREATION_FEE (100 TND) from the wallet, in the same transaction as the INSERT (no money, no ad);
  *   - the price is duration x the placement's price per day, computed from the database (never read from the form);
  *   - an ad can be edited only while it is pending or rejected; editing a rejected ad sends it again for approval;
  *   - an ad can be paid only once it is approved, and only once;
@@ -24,6 +25,8 @@ final class OwnerAdController extends Controller
     public const MAX_IMAGE_BYTES = 2097152;
     /** Accepted image types (checked on the file content, not on its name) and the extension they are saved with. */
     public const IMAGE_TYPES = ['image/jpeg' => 'jpg', 'image/png' => 'png', 'image/webp' => 'webp'];
+    /** Creating an ad costs this fee, taken from the advertiser's wallet (Mili's WalletController), in TND. */
+    public const CREATION_FEE = 100;
 
     public function __construct()
     {
@@ -106,6 +109,9 @@ final class OwnerAdController extends Controller
             'lastStart' => $today->modify('+' . self::MAX_START_DAYS . ' days')->format('Y-m-d'),
             'maxStartDays' => self::MAX_START_DAYS,
             'maxImageMb' => self::MAX_IMAGE_BYTES / 1048576,
+            // Only a new ad pays the creation fee: the form shows it with the balance of the wallet.
+            'fee' => $ad === null ? (float) self::CREATION_FEE : null,
+            'balance' => $ad === null ? (new WalletController())->balanceOf((int) Auth::id()) : null,
             'pageStyles' => ['css/ads.css'],
             'pageScripts' => ['js/ads.js'],
         ] + $this->formState());
@@ -175,6 +181,13 @@ final class OwnerAdController extends Controller
             $this->redirect($existing ? route('owner-ad-form', ['id' => $id]) : route('owner-ad-form'));
         }
 
+        // Rule: creating an ad costs CREATION_FEE TND from the wallet. Checked here first for a clear message (before the
+        // image is saved); the payment itself is checked again inside the transaction below.
+        $wallet = new WalletController();
+        if ($existing === null && $wallet->balanceOf((int) Auth::id()) < self::CREATION_FEE) {
+            $this->notEnoughForFee($wallet);
+        }
+
         // Rule: the last day and the price are computed on the server, from the duration and the database price.
         $days = (int) $v->get('duration_days');
         $end = $start->modify('+' . ($days - 1) . ' days');
@@ -205,14 +218,37 @@ final class OwnerAdController extends Controller
                 (new AdController())->deleteImage($existing->getImage()); // the old file is no longer used
             }
         } else {
+            // The ad and its creation fee are saved together, in one transaction: both or nothing.
+            $this->db->beginTransaction();
             $stmt = $this->db->prepare("INSERT INTO ads (advertiser_id, placement_id, title, description, image, link, area,
                 duration_days, starts_at, ends_at, total_price, status)
                 VALUES (:me, :placement, :title, :description, :image, :link, :area, :days, :start, :end, :price, 'pending')");
             $stmt->execute($args);
+            $feeRef = 'SIM-' . strtoupper(bin2hex(random_bytes(4)));
+            if ($wallet->chargeAdFee((int) Auth::id(), (int) $this->db->lastInsertId(), (float) self::CREATION_FEE, $feeRef) === null) {
+                // The wallet was emptied meanwhile (another tab): no ad, no fee, and the saved image is removed.
+                $this->db->rollBack();
+                (new AdController())->deleteImage($image);
+                $this->notEnoughForFee($wallet);
+            }
+            $this->db->commit();
+            flash('success', sprintf('Your ad "%s" is sent for approval: %d days x %s TND = %s TND, to pay once an administrator approves it. '
+                . 'The creation fee of %s was taken from your wallet (reference %s).',
+                $args['title'], $days, number_format($placement->getPricePerDay(), 3), number_format($total, 3), money(self::CREATION_FEE), $feeRef));
+            $this->redirect(route('owner-ads'));
         }
         flash('success', sprintf('Your ad "%s" is sent for approval: %d days x %s TND = %s TND. You pay once an administrator approves it.',
             $args['title'], $days, number_format($placement->getPricePerDay(), 3), number_format($total, 3)));
         $this->redirect(route('owner-ads'));
+    }
+
+    /** Back to the form, the typed values kept: the wallet cannot pay the creation fee. */
+    private function notEnoughForFee(WalletController $wallet): never
+    {
+        $_SESSION['old'] = array_intersect_key($_POST, array_flip(['placement_id', 'title', 'description', 'link', 'area', 'duration_days', 'starts_at']));
+        flash('error', sprintf('Creating an ad costs %s from your wallet, and your wallet has %s. Top up your wallet in My wallet, then send the ad again.',
+            money(self::CREATION_FEE), money($wallet->balanceOf((int) Auth::id()))));
+        $this->redirect(route('owner-ad-form'));
     }
 
     // =================================================================================================
