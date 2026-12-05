@@ -422,6 +422,43 @@ CREATE TABLE IF NOT EXISTS user_areas (
     PRIMARY KEY (user_id),
     CONSTRAINT fk_user_areas_user FOREIGN KEY (user_id) REFERENCES users (id) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+-- Wallet (S2 Mili): the money of every account (customer, shop owner, advertiser, administrator). Top-ups are
+-- simulated, like every payment of SKYDROP. The balance can never go below 0 (CHECK, and the UPDATE checks it too).
+-- A wallet row is created the first time the account uses its wallet.
+CREATE TABLE IF NOT EXISTS wallets (
+    user_id    INT UNSIGNED  NOT NULL,
+    balance    DECIMAL(10,3) NOT NULL DEFAULT 0,
+    updated_at TIMESTAMP     NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+    PRIMARY KEY (user_id),
+    CONSTRAINT fk_wallets_user FOREIGN KEY (user_id) REFERENCES users (id) ON DELETE CASCADE,
+    CONSTRAINT chk_wallets_balance CHECK (balance >= 0)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- Every movement of a wallet: + money in, - money out, and the balance after it (the history of the account).
+-- kind: top_up (simulated card or D17), order_payment (a customer pays an order of Zamel's orders table),
+-- order_refund (that order was cancelled: the money comes back), order_income (a shop owner receives a delivered
+-- order paid online), ad_payment (an advertiser or a shop owner pays an ad of Karim's ads table).
+-- The UNIQUE keys stop the same order (or ad) from being paid, refunded or received twice: MariaDB allows many NULLs,
+-- so top-ups (no order, no ad) are never blocked. Deleting an order or an ad keeps the movement (SET NULL).
+CREATE TABLE IF NOT EXISTS wallet_movements (
+    id            INT UNSIGNED  NOT NULL AUTO_INCREMENT,
+    user_id       INT UNSIGNED  NOT NULL,
+    kind          ENUM('top_up', 'order_payment', 'order_refund', 'order_income', 'ad_payment') NOT NULL,
+    amount        DECIMAL(10,3) NOT NULL,
+    balance_after DECIMAL(10,3) NOT NULL,
+    order_id      INT UNSIGNED  NULL,
+    ad_id         INT UNSIGNED  NULL,
+    reference     VARCHAR(20)   NULL,
+    created_at    DATETIME      NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    PRIMARY KEY (id),
+    KEY idx_wallet_movements_user (user_id, created_at),
+    UNIQUE KEY uq_wallet_movements_order (kind, order_id),
+    UNIQUE KEY uq_wallet_movements_ad (kind, ad_id),
+    CONSTRAINT fk_wallet_movements_user FOREIGN KEY (user_id) REFERENCES users (id) ON DELETE CASCADE,
+    CONSTRAINT fk_wallet_movements_order FOREIGN KEY (order_id) REFERENCES orders (id) ON DELETE SET NULL,
+    CONSTRAINT fk_wallet_movements_ad FOREIGN KEY (ad_id) REFERENCES ads (id) ON DELETE SET NULL,
+    CONSTRAINT chk_wallet_movements_amount CHECK (amount <> 0)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- ============================================================
 -- DEMO DATA
@@ -695,3 +732,11 @@ INSERT INTO ads (id, advertiser_id, placement_id, title, description, image, lin
     'demo-siliana-siliana-pistache.webp', 'https://siliana-pistache.skydrop.test', 'Siliana', 30, CURDATE() - INTERVAL 2 DAY, CURDATE() + INTERVAL 27 DAY,
     180.000, 'active', NULL, 'paid', 'card', 'SIM-DEMO122', NOW() - INTERVAL 3 DAY, 377, 13, NOW() - INTERVAL 4 DAY)
 ON DUPLICATE KEY UPDATE starts_at = VALUES(starts_at), ends_at = VALUES(ends_at), status = 'active', payment_status = 'paid';
+
+-- Wallet (S2 Mili): the demo customer (3) and the demo advertiser (4) start with a simulated top-up.
+INSERT IGNORE INTO wallets (user_id, balance) VALUES
+(3, 50.000),
+(4, 100.000);
+INSERT IGNORE INTO wallet_movements (id, user_id, kind, amount, balance_after, order_id, ad_id, reference, created_at) VALUES
+(1, 3, 'top_up', 50.000, 50.000, NULL, NULL, 'SIM-DEMO0001', '2026-11-20 09:00:00'),
+(2, 4, 'top_up', 100.000, 100.000, NULL, NULL, 'SIM-DEMO0002', '2026-11-20 09:05:00');

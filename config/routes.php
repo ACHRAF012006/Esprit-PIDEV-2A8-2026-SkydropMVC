@@ -79,6 +79,25 @@ return [
         ],
     ],
 
+    // Wallet of every account (S2 Mili): balance, history, simulated top-up, pay orders and ads, receive the sales.
+    'wallet' => [
+        'label' => 'Wallet',
+        'routes' => [
+            ['GET', '/wallet', [WalletController::class, 'index'], 'my-wallet'],
+            ['POST', '/wallet/top-up', [WalletController::class, 'topUp'], 'wallet-top-up'],
+            ['POST', '/wallet/orders/{id}/pay', [WalletController::class, 'payOrder'], 'wallet-pay-order'],
+            ['POST', '/wallet/refunds', [WalletController::class, 'refund'], 'wallet-refund'],
+            ['POST', '/wallet/income', [WalletController::class, 'collect'], 'wallet-collect'],
+            ['POST', '/wallet/ads/{id}/pay', [WalletController::class, 'payAd'], 'wallet-pay-ad'],
+        ],
+        'menu' => [
+            'front' => [['my-wallet', 'My wallet', ['customer']]],
+            'owner' => [['my-wallet', 'My wallet', 'bi-wallet2', ['shop_owner', 'advertiser']]],
+            'admin' => [['my-wallet', 'My wallet', 'bi-wallet2']],
+        ],
+        'slots' => [],
+    ],
+
     'product' => [
         'label' => 'Products',
         'routes' => [
