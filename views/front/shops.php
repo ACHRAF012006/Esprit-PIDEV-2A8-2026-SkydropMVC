@@ -27,9 +27,16 @@ require VIEW_PATH . '/partials/page-banner.php';
             <input type="hidden" name="lat" value="">
             <input type="hidden" name="lng" value="">
             <button class="btn btn-outline" type="button" data-near-me data-form="shopNearForm" data-status="shopNearStatus" hidden
-                    data-denied-message="Your browser did not share your position. Allow the location for this site, or search by name.">
+                    data-denied-message="Your browser did not share your position. Allow the location for this site (lock icon next to the address), use one of your addresses, or search by name.">
                 <i class="bi bi-geo-alt" aria-hidden="true"></i> Shops near me
             </button>
+            <?php if ($home !== null) : ?>
+                <a class="btn btn-outline" href="<?= e(route('shops', ['q' => isset($errors['q']) ? '' : $q, 'lat' => number_format($home->getLat(), 6, '.', ''), 'lng' => number_format($home->getLng(), 6, '.', '')])) ?>">
+                    <i class="bi bi-house" aria-hidden="true"></i> Near my address (<?= e($home->getLabel()) ?>)
+                </a>
+            <?php elseif (Auth::hasRole('customer')) : ?>
+                <a class="btn btn-link btn-sm" href="<?= e(route('my-address-form')) ?>">Add an address to find shops near it</a>
+            <?php endif; ?>
             <?php if ($near !== null) : ?>
                 <span class="ds-muted small">Nearest first, from your position. <span class="simulation-badge">Simulation</span> Shop positions are typed by their owners.</span>
             <?php endif; ?>

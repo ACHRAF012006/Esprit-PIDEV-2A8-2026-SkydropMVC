@@ -385,8 +385,9 @@ INSERT IGNORE INTO users (id, username, email, password, role, full_name, phone,
 (12, 'owner12', 'owner12@skydrop.test', '$2y$10$CEf2IyxlyZA4L5IhNZy.buVfkQPR/.hJM/SDAdXUdi3gubsHeaCp.', 'shop_owner', 'Owner of Pharmacie Carthage', NULL, 1, '2026-10-10 09:00:00'),
 (13, 'owner13', 'owner13@skydrop.test', '$2y$10$CEf2IyxlyZA4L5IhNZy.buVfkQPR/.hJM/SDAdXUdi3gubsHeaCp.', 'shop_owner', 'Owner of Primeur Ariana', NULL, 1, '2026-10-10 09:00:00');
 
--- Shops and plan tiers (S2 Mili): plans 1 to 3, shop 1 (user 2, approved) and shop 2 (user 5, pending).
--- The other parts use shop 1 owned by user 2: keep these ids.
+-- Shops and plan tiers (S2 Mili): plans 1 to 3, shop 1 (user 2, approved) and shop 2 (user 5, pending) used by the
+-- other parts, shops 3 to 9 for the owners 7 to 13 (several plans and statuses, to show the ranking, the distances
+-- of "Shops near me" and the approval rules). The other parts use shop 1 owned by user 2: keep these ids.
 INSERT IGNORE INTO shop_plans (id, name, monthly_price, rank_weight, max_products, is_active, created_at) VALUES
 (1, 'Silver',   0.000,  1, 20,  1, '2026-10-01 09:00:00'),
 (2, 'Gold',     29.000, 2, 100, 1, '2026-10-01 09:00:00'),
@@ -394,22 +395,51 @@ INSERT IGNORE INTO shop_plans (id, name, monthly_price, rank_weight, max_product
 
 INSERT IGNORE INTO shops (id, owner_id, plan_id, name, description, address, phone, lat, lng, status, review_note, created_at) VALUES
 (1, 2,  2, 'Epicerie Lac',          'Groceries, dairy and fresh bread every morning.', 'Rue du Lac Leman, Les Berges du Lac, Tunis', '71123456', 36.838100, 10.242000, 'approved', NULL, '2026-10-12 11:00:00'),
-(2, 5,  1, 'Boulangerie Nour',      'Traditional bread and pastries.', 'Avenue de la Liberte, Tunis', '71654321', 36.806500, 10.181500, 'pending', NULL, '2026-10-20 14:30:00');
+(2, 5,  1, 'Boulangerie Nour',      'Traditional bread and pastries.', 'Avenue de la Liberte, Tunis', '71654321', 36.806500, 10.181500, 'pending', NULL, '2026-10-20 14:30:00'),
+(3, 7,  1, 'Boulangerie Ennasr',    'Bread, cakes and breakfast pastries.', 'Avenue Hedi Nouira, Ennasr 2, Ariana', '70123456', 36.857000, 10.165000, 'approved', NULL, '2026-10-10 10:00:00'),
+(4, 8,  2, 'Librairie du Lac',      'Books, school supplies and stationery.', 'Rue du Lac Biwa, Les Berges du Lac, Tunis', '71234567', 36.842500, 10.240000, 'approved', NULL, '2026-10-10 10:10:00'),
+(5, 9,  3, 'Bio Market La Marsa',   'Organic fruit, vegetables and local products.', 'Rue Habib Bourguiba, La Marsa', '71345678', 36.878200, 10.324700, 'approved', NULL, '2026-10-10 10:20:00'),
+(6, 10, 1, 'Fleurs du Bardo',       'Flowers and plants, bouquets on order.', 'Avenue du 20 Mars, Le Bardo', '71456789', 36.809200, 10.134000, 'approved', NULL, '2026-10-10 10:30:00'),
+(7, 11, 2, 'Tech Corner',           'Phone accessories, chargers and small electronics.', 'Avenue Habib Bourguiba, Tunis', '+21671567890', 36.800000, 10.180000, 'pending', NULL, '2026-10-10 10:40:00'),
+(8, 12, 2, 'Pharmacie Carthage',    'Pharmacy and parapharmacy.', 'Avenue Habib Bourguiba, Carthage', '71678901', 36.852800, 10.323300, 'approved', NULL, '2026-10-10 10:50:00'),
+(9, 13, 1, 'Primeur Ariana',        'Fruit and vegetables.', 'Ariana', '70789012', 36.862500, 10.195600, 'rejected', 'The address is incomplete: add the street and the number.', '2026-10-10 11:00:00');
 
 -- Epicerie Lac: Monday to Saturday 07:30-21:00, Sunday morning only. Boulangerie Nour: closed on Monday.
+-- Shops 3 to 9: their old single opening and closing time, Monday to Saturday; Bio Market and Pharmacie Carthage
+-- also open on Sunday.
 INSERT IGNORE INTO shop_hours (shop_id, day, opens_at, closes_at) VALUES
 (1, 1, '07:30:00', '21:00:00'), (1, 2, '07:30:00', '21:00:00'), (1, 3, '07:30:00', '21:00:00'), (1, 4, '07:30:00', '21:00:00'),
 (1, 5, '07:30:00', '21:00:00'), (1, 6, '07:30:00', '21:00:00'), (1, 7, '08:00:00', '13:00:00'),
 (2, 2, '06:00:00', '20:00:00'), (2, 3, '06:00:00', '20:00:00'), (2, 4, '06:00:00', '20:00:00'),
-(2, 5, '06:00:00', '20:00:00'), (2, 6, '06:00:00', '20:00:00'), (2, 7, '06:00:00', '14:00:00');
+(2, 5, '06:00:00', '20:00:00'), (2, 6, '06:00:00', '20:00:00'), (2, 7, '06:00:00', '14:00:00'),
+(3, 1, '06:00:00', '19:30:00'), (3, 2, '06:00:00', '19:30:00'), (3, 3, '06:00:00', '19:30:00'),
+(3, 4, '06:00:00', '19:30:00'), (3, 5, '06:00:00', '19:30:00'), (3, 6, '06:00:00', '19:30:00'),
+(4, 1, '09:00:00', '19:00:00'), (4, 2, '09:00:00', '19:00:00'), (4, 3, '09:00:00', '19:00:00'),
+(4, 4, '09:00:00', '19:00:00'), (4, 5, '09:00:00', '19:00:00'), (4, 6, '09:00:00', '19:00:00'),
+(5, 1, '08:00:00', '20:30:00'), (5, 2, '08:00:00', '20:30:00'), (5, 3, '08:00:00', '20:30:00'), (5, 4, '08:00:00', '20:30:00'),
+(5, 5, '08:00:00', '20:30:00'), (5, 6, '08:00:00', '20:30:00'), (5, 7, '08:00:00', '20:30:00'),
+(6, 1, '09:00:00', '18:00:00'), (6, 2, '09:00:00', '18:00:00'), (6, 3, '09:00:00', '18:00:00'),
+(6, 4, '09:00:00', '18:00:00'), (6, 5, '09:00:00', '18:00:00'), (6, 6, '09:00:00', '18:00:00'),
+(7, 1, '10:00:00', '20:00:00'), (7, 2, '10:00:00', '20:00:00'), (7, 3, '10:00:00', '20:00:00'),
+(7, 4, '10:00:00', '20:00:00'), (7, 5, '10:00:00', '20:00:00'), (7, 6, '10:00:00', '20:00:00'),
+(8, 1, '08:00:00', '23:00:00'), (8, 2, '08:00:00', '23:00:00'), (8, 3, '08:00:00', '23:00:00'), (8, 4, '08:00:00', '23:00:00'),
+(8, 5, '08:00:00', '23:00:00'), (8, 6, '08:00:00', '23:00:00'), (8, 7, '08:00:00', '23:00:00'),
+(9, 1, '07:00:00', '19:00:00'), (9, 2, '07:00:00', '19:00:00'), (9, 3, '07:00:00', '19:00:00'),
+(9, 4, '07:00:00', '19:00:00'), (9, 5, '07:00:00', '19:00:00'), (9, 6, '07:00:00', '19:00:00');
 
--- Products and categories (S3 Islem): 4 categories and 6 products of shop 1 (the demo shop of user 2).
+-- Products and categories (S3 Islem): 9 categories, 6 products of shop 1 (the demo shop of user 2) and the products
+-- of the other approved shops 3, 4, 5, 6 and 8 (only an approved shop can have products: shops 2, 7 and 9 have none).
 -- Products 1 to 3 are used by the demo orders: keep their ids. Product 4 has a low stock, product 6 is out of stock.
 INSERT IGNORE INTO categories (id, name, description, is_active, created_at) VALUES
 (1, 'Groceries', 'Pasta, rice, flour, oil and other dry food.', 1, '2026-10-01 09:00:00'),
 (2, 'Dairy',     'Milk, yoghurt, cheese, butter and eggs.',     1, '2026-10-01 09:00:00'),
 (3, 'Bakery',    'Bread and pastries baked every morning.',     1, '2026-10-01 09:00:00'),
-(4, 'Drinks',    'Water, juice and soft drinks.',               1, '2026-10-01 09:00:00');
+(4, 'Drinks',    'Water, juice and soft drinks.',               1, '2026-10-01 09:00:00'),
+(5, 'Fruit and vegetables', 'Fresh and organic fruit and vegetables.',   1, '2026-10-01 09:00:00'),
+(6, 'Books and stationery', 'Books, notebooks, pens and school supplies.', 1, '2026-10-01 09:00:00'),
+(7, 'Flowers and plants',   'Bouquets, potted plants and gift boxes.',    1, '2026-10-01 09:00:00'),
+(8, 'Health and hygiene',   'Pharmacy, parapharmacy and first aid.',      1, '2026-10-01 09:00:00'),
+(9, 'Electronics',          'Phone accessories, chargers and cables.',    1, '2026-10-01 09:00:00');
 
 INSERT IGNORE INTO products (id, shop_id, category_id, name, description, price, stock, weight_grams, is_active, created_at) VALUES
 (1, 1, 2, 'Fresh milk 1 L',      'Pasteurised whole milk from a Tunisian dairy.', 1.350, 40, 1030, 1, '2026-10-13 08:00:00'),
@@ -417,7 +447,31 @@ INSERT IGNORE INTO products (id, shop_id, category_id, name, description, price,
 (3, 1, 2, 'Eggs, box of 6',      'Fresh eggs, medium size.',                      2.400, 25,  360, 1, '2026-10-13 08:10:00'),
 (4, 1, 4, 'Mineral water 1.5 L', 'Still natural mineral water.',                  0.750,  3, 1540, 1, '2026-10-14 09:00:00'),
 (5, 1, 1, 'Couscous 1 kg',       'Medium grain durum wheat couscous.',            2.100, 18, 1000, 1, '2026-10-14 09:10:00'),
-(6, 1, 4, 'Orange juice 1 L',    '100% pressed orange juice.',                    3.900,  0, 1050, 1, '2026-10-15 10:00:00');
+(6, 1, 4, 'Orange juice 1 L',    '100% pressed orange juice.',                    3.900,  0, 1050, 1, '2026-10-15 10:00:00'),
+-- Shop 3, Boulangerie Ennasr
+(7,  3, 3, 'Tabouna bread',              'Traditional bread baked in a clay oven.',          0.800, 30,  300, 1, '2026-10-16 07:00:00'),
+(8,  3, 3, 'Croissant',                  'Butter croissant, baked this morning.',            0.900, 40,   70, 1, '2026-10-16 07:05:00'),
+(9,  3, 3, 'Pain au chocolat',           'Puff pastry with two bars of dark chocolate.',     1.100, 35,   80, 1, '2026-10-16 07:10:00'),
+(10, 3, 3, 'Chocolate cake, 6 parts',    'Moist chocolate cake to order the day before.',   18.000,  2,  900, 1, '2026-10-16 07:15:00'),
+-- Shop 4, Librairie du Lac
+(11, 4, 6, 'A4 notebook, 96 pages',      'Squared paper, hard cover.',                       3.500, 50,  350, 1, '2026-10-17 09:00:00'),
+(12, 4, 6, 'Blue ballpoint pens, x10',   'Medium point, blue ink.',                          4.200, 30,  120, 1, '2026-10-17 09:05:00'),
+(13, 4, 6, 'Geometry set',               'Ruler, set squares, protractor and compass.',      6.800, 12,  250, 1, '2026-10-17 09:10:00'),
+(14, 4, 6, 'Arabic-French dictionary',   'Pocket dictionary, 40 000 words.',                24.500,  4,  650, 1, '2026-10-17 09:15:00'),
+-- Shop 5, Bio Market La Marsa
+(15, 5, 5, 'Organic tomatoes 1 kg',      'Grown without pesticides near Cap Bon.',           3.200, 20, 1000, 1, '2026-10-18 08:00:00'),
+(16, 5, 5, 'Deglet Nour dates 500 g',    'Dates from Tozeur, on the branch.',                7.800, 15,  520, 1, '2026-10-18 08:05:00'),
+(17, 5, 1, 'Extra virgin olive oil 1 L', 'First cold pressing, from Sfax.',                 18.500, 24, 1100, 1, '2026-10-18 08:10:00'),
+(18, 5, 1, 'Thyme honey 250 g',          'Raw honey from the hills of Zaghouan.',           14.000,  3,  300, 1, '2026-10-18 08:15:00'),
+-- Shop 6, Fleurs du Bardo
+(19, 6, 7, 'Bouquet of 12 red roses',    'Fresh roses with a ribbon and a card.',           35.000, 10,  600, 1, '2026-10-19 09:00:00'),
+(20, 6, 7, 'Potted jasmine',             'Tunisian jasmine in a 14 cm pot.',                12.000,  8, 1500, 1, '2026-10-19 09:05:00'),
+(21, 6, 7, 'Succulent in a small pot',   'Easy to keep, needs little water.',                6.500, 25,  300, 1, '2026-10-19 09:10:00'),
+-- Shop 8, Pharmacie Carthage
+(22, 8, 8, 'Paracetamol 500 mg, 16 tablets', 'For pain and fever. Read the leaflet.',       2.300, 40,   30, 1, '2026-10-20 08:00:00'),
+(23, 8, 8, 'Sunscreen SPF 50, 50 ml',    'Very high protection, face and body.',            32.900, 10,   80, 1, '2026-10-20 08:05:00'),
+(24, 8, 8, 'First aid kit',              'Plasters, compresses, bandage and disinfectant.', 24.500,  4,  450, 1, '2026-10-20 08:10:00'),
+(25, 8, 8, 'Vitamin C 1000 mg, 20 tablets', 'Effervescent tablets, orange taste.',          11.200, 20,  120, 1, '2026-10-20 08:15:00');
 
 -- Reviews of the demo customer (user 3). Review 3 is hidden by the administrator (advertising in a review).
 INSERT IGNORE INTO product_reviews (id, product_id, user_id, rating, comment, is_hidden, created_at) VALUES

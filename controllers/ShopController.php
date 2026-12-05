@@ -66,11 +66,18 @@ final class ShopController extends Controller
         } elseif ($v->get('lat') !== '') {
             $near = ['lat' => (float) $v->get('lat'), 'lng' => (float) $v->get('lng')];
         }
+        // A customer can also start from the position of their default address (S6 Hedi, AddressController), for
+        // when the browser does not share its position.
+        $home = null;
+        if (Auth::hasRole('customer') && class_exists('AddressController')) {
+            $home = (new AddressController())->defaultOf((int) Auth::id());
+        }
         $this->render('front/shops', [
             'title' => 'Shops | SKYDROP',
             'shops' => $this->findApprovedList(isset($errors['q']) ? '' : $q, $near),
             'q' => $q,
             'near' => $near,
+            'home' => $home,
             'errors' => $errors,
             'pageStyles' => ['css/shops.css'],
             'pageScripts' => ['js/shops.js'],
