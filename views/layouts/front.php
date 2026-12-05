@@ -1,14 +1,14 @@
 <?php
-/**
- * Front-office layout. Receives $title, $currentPage, $content (and optional $pageScripts).
- * Order follows the Atelier workshop: head, spinner, navbar, content, footer, scripts.
- */
+
 $office = 'front';
 ?>
 <!DOCTYPE html>
 <html lang="en">
 <head>
 <?php require VIEW_PATH . '/partials/head.php'; ?>
+<link rel="stylesheet" href="/assets/css/design-system.css">
+<link rel="stylesheet" href="/assets/css/skydrop.css">
+<link rel="stylesheet" href="/assets/css/products.css">
 </head>
 
 <body class="office-front">

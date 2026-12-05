@@ -1,0 +1,53 @@
+/* S2 Mili - Shops and plan tiers: the shop logos, the week's hours and "Shops near me" (front/shops.php, front/shop.php)
+   and the small map of a shop page. */
+.shop-map { height: 260px; overflow: hidden; }
+.shop-map-fallback {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    align-items: center;
+    justify-content: center;
+    height: 100%;
+    margin: 0;
+    padding: var(--ds-space-2, 16px);
+    color: var(--ds-muted, #57534e);
+    font-size: var(--ds-text-sm, 14px);
+    text-align: center;
+}
+
+/* Logo next to the name on a shop card, larger on the shop page. object-fit: the whole logo stays visible. */
+.shop-head { display: flex; align-items: center; gap: 12px; margin-bottom: 8px; }
+.shop-head .ds-card-title { margin: 0; }
+.shop-logo {
+    flex-shrink: 0;
+    width: 48px;
+    height: 48px;
+    padding: 4px;
+    object-fit: contain;
+    background: #fff;
+    border: 1px solid var(--ds-border, #e7e5e4);
+    border-radius: 10px;
+}
+.shop-logo-lg { display: block; width: 96px; height: 96px; padding: 8px; border-radius: 14px; }
+
+/* The week's hours on a shop page: one line per day, today in bold. */
+.shop-week { list-style: none; margin: 0; padding: 0; }
+.shop-week li {
+    display: flex;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 6px 0;
+    border-bottom: 1px solid var(--ds-border, #e7e5e4);
+    font-size: var(--ds-text-sm, 14px);
+}
+.shop-week li:last-child { border-bottom: 0; }
+.shop-week li.is-today { font-weight: 600; }
+
+/* "Shops near me": the button and the line under it. */
+.shop-near { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
+.shop-near .ds-field-error { flex-basis: 100%; margin: 0; }
+.shop-near .ds-field-error:empty { display: none; }
+
+/* The products of a shop page, one block per category. */
+.shop-products { margin-top: 32px; }
+.shop-products-category { margin: 20px 0 10px; }

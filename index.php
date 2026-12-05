@@ -1,23 +1,21 @@
 <?php
-/**
- * index.php - the single entry point of SKYDROP (MVC, as in the security workshop).
- *
- *   index.php?page=<key>  ->  Router finds the route in config/routes.php
- *                         ->  calls the action of the controller (controllers/), which runs the SQL and fills the models (models/)
- *                         ->  the controller renders the view (views/) inside its layout (views/layouts/front|owner|admin.php)
- *
- * XAMPP:  http://localhost/skydrop-mvc/index.php
- * PHP:    php -S localhost:8000 index.php
- */
+
 declare(strict_types=1);
 
-// php -S with this file as router: serve only the static files of assets/ and uploads/ (never the PHP of the project).
 if (PHP_SAPI === 'cli-server') {
     $path = (string) parse_url($_SERVER['REQUEST_URI'], PHP_URL_PATH);
     $file = realpath(__DIR__ . $path);
-    if ($file !== false && is_file($file)
-        && (str_starts_with($file, __DIR__ . '/assets/') || str_starts_with($file, __DIR__ . '/uploads/'))) {
-        return false;
+
+    if ($file !== false && is_file($file)) {
+        $file = str_replace('\\', '/', $file);
+        $root = str_replace('\\', '/', __DIR__);
+
+        if (
+            str_starts_with($file, $root . '/assets/')
+            || str_starts_with($file, $root . '/uploads/')
+        ) {
+            return false;
+        }
     }
 }
 

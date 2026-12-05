@@ -35,13 +35,188 @@ return [
             ['POST', '/admin/users/{id}/password', [AdminUserController::class, 'setPassword'], 'admin-user-password'],
             ['POST', '/admin/users/{id}/toggle', [AdminUserController::class, 'toggle'], 'admin-user-toggle'],
             ['POST', '/admin/users/{id}/role', [AdminUserController::class, 'changeRole'], 'admin-user-role'],
+            ['GET', '/password/forgot', [PasswordResetController::class, 'requestForm'], 'password-forgot'],
+            ['POST', '/password/forgot', [PasswordResetController::class, 'request'], 'password-forgot'],
+            ['GET', '/password/reset', [PasswordResetController::class, 'resetForm'], 'password-reset'],
+            ['POST', '/password/reset', [PasswordResetController::class, 'reset'], 'password-reset'],
+            ['POST', '/admin/users/bulk', [AdminUserController::class, 'bulk'], 'admin-users-bulk'],
+            ['GET', '/admin/activity', [UserActivityController::class, 'index'], 'admin-activity'],
         ],
         'menu' => [
             'front' => [],
             'owner' => [['owner-dashboard', 'Overview', 'bi-grid']],
-            'admin' => [['admin-dashboard', 'Overview', 'bi-grid'], ['admin-users', 'Users', 'bi-people']],
+            'admin' => [['admin-dashboard', 'Overview', 'bi-grid'], ['admin-users', 'Users', 'bi-people'], ['admin-activity', 'Activity', 'bi-clock-history']],
         ],
         'slots' => [],
+    ],
+    // Shops and plan tiers (S2 Mili)
+    'shop' => [
+        'label' => 'Shops',
+        'routes' => [
+            ['GET', '/shops', [ShopController::class, 'index'], 'shops'],
+            ['GET', '/shops/{id}', [ShopController::class, 'show'], 'shop'],
+            ['GET', '/owner/shop', [OwnerShopController::class, 'form'], 'owner-shop'],
+            ['POST', '/owner/shop', [OwnerShopController::class, 'save'], 'owner-shop'],
+            ['GET', '/admin/shops', [AdminShopController::class, 'index'], 'admin-shops'],
+            ['GET', '/admin/shops/{id}', [AdminShopController::class, 'show'], 'admin-shop'],
+            ['POST', '/admin/shops/{id}/approve', [AdminShopController::class, 'approve'], 'admin-shop-approve'],
+            ['POST', '/admin/shops/{id}/reject', [AdminShopController::class, 'reject'], 'admin-shop-reject'],
+            ['POST', '/admin/shops/{id}/delete', [AdminShopController::class, 'delete'], 'admin-shop-delete'],
+            ['GET', '/admin/plans', [AdminPlanController::class, 'index'], 'admin-plans'],
+            ['GET', '/admin/plans/form', [AdminPlanController::class, 'form'], 'admin-plan-form'],
+            ['POST', '/admin/plans/form', [AdminPlanController::class, 'save'], 'admin-plan-form'],
+            ['POST', '/admin/plans/{id}/delete', [AdminPlanController::class, 'delete'], 'admin-plan-delete'],
+        ],
+        'menu' => [
+            'front' => [['shops', 'Shops']],
+            'owner' => [['owner-shop', 'My shop', 'bi-shop', ['shop_owner', 'admin']]],
+            'admin' => [['admin-shops', 'Shops', 'bi-shop'], ['admin-plans', 'Plan tiers', 'bi-layers']],
+        ],
+        'slots' => [
+            'owner-dashboard' => ['owner/shop-tile'],
+            'admin-dashboard' => ['admin/shop-approvals'],
+        ],
+    ],
+
+    'product' => [
+        'label' => 'Products',
+        'routes' => [
+            ['GET', '/search', [ProductController::class, 'search'], 'search'],
+            ['GET', '/products/{id}', [ProductController::class, 'product'], 'product'],
+            ['POST', '/products/{id}/reviews', [ProductReviewController::class, 'save'], 'product-review'],
+            ['POST', '/products/reviews/{id}/delete', [ProductReviewController::class, 'delete'], 'product-review-delete'],
+            ['GET', '/owner/products', [OwnerProductController::class, 'index'], 'owner-products'],
+            ['GET', '/owner/products/form', [OwnerProductController::class, 'form'], 'owner-product-form'],
+            ['POST', '/owner/products/form', [OwnerProductController::class, 'save'], 'owner-product-form'],
+            ['POST', '/owner/products/{id}/delete', [OwnerProductController::class, 'delete'], 'owner-product-delete'],
+            ['GET', '/admin/categories', [AdminCategoryController::class, 'index'], 'admin-categories'],
+            ['GET', '/admin/categories/form', [AdminCategoryController::class, 'form'], 'admin-category-form'],
+            ['POST', '/admin/categories/form', [AdminCategoryController::class, 'save'], 'admin-category-form'],
+            ['POST', '/admin/categories/{id}/delete', [AdminCategoryController::class, 'delete'], 'admin-category-delete'],
+            ['GET', '/admin/products', [AdminProductController::class, 'index'], 'admin-products'],
+            ['POST', '/admin/products/{id}/toggle', [AdminProductController::class, 'toggle'], 'admin-product-toggle'],
+            ['POST', '/admin/products/{id}/delete', [AdminProductController::class, 'delete'], 'admin-product-delete'],
+        ],
+        'menu' => [
+            'front' => [['search', 'Products']],
+            'owner' => [['owner-products', 'My products', 'bi-box-seam', ['shop_owner', 'admin']]],
+            'admin' => [['admin-products', 'Products', 'bi-box-seam'], ['admin-categories', 'Categories', 'bi-tags']],
+        ],
+        'slots' => [
+            'home' => ['front/home-products'],
+        ],
+    ],
+
+    // Messages between customers and shops (S3 Islem)
+    'message' => [
+        'label' => 'Messages',
+        'routes' => [
+            ['GET', '/messages', [MessageController::class, 'inbox'], 'messages'],
+            ['GET', '/messages/new', [MessageController::class, 'newForm'], 'message-new'],
+            ['POST', '/messages/new', [MessageController::class, 'start'], 'message-new'],
+            ['GET', '/messages/{id}', [MessageController::class, 'show'], 'conversation'],
+            ['POST', '/messages/{id}', [MessageController::class, 'reply'], 'conversation'],
+            ['GET', '/owner/messages', [MessageController::class, 'ownerInbox'], 'owner-messages'],
+            ['GET', '/owner/messages/{id}', [MessageController::class, 'ownerShow'], 'owner-conversation'],
+            ['POST', '/owner/messages/{id}', [MessageController::class, 'ownerReply'], 'owner-conversation'],
+        ],
+        'menu' => [
+            'front' => [['messages', 'Messages', ['customer']]],
+            'owner' => [['owner-messages', 'Messages', 'bi-chat-dots', ['shop_owner']]],
+        ],
+        'slots' => [
+            'owner-dashboard' => ['owner/messages-tile'],
+        ],
+    ],
+
+    // Delivery types, vehicles and addresses (S6 Hedi)
+    'delivery' => [
+        'label' => 'Delivery',
+        'routes' => [
+            // Admin: delivery types
+            ['GET', '/admin/delivery-types', [AdminDeliveryTypeController::class, 'index'], 'admin-delivery-types'],
+            ['GET', '/admin/delivery-types/form', [AdminDeliveryTypeController::class, 'form'], 'admin-delivery-type-form'],
+            ['POST', '/admin/delivery-types/form', [AdminDeliveryTypeController::class, 'save'], 'admin-delivery-type-form'],
+            ['POST', '/admin/delivery-types/{id}/delete', [AdminDeliveryTypeController::class, 'delete'], 'admin-delivery-type-delete'],
+            // Admin: vehicles
+            ['GET', '/admin/vehicles', [AdminVehicleController::class, 'index'], 'admin-vehicles'],
+            ['GET', '/admin/vehicles/form', [AdminVehicleController::class, 'form'], 'admin-vehicle-form'],
+            ['POST', '/admin/vehicles/form', [AdminVehicleController::class, 'save'], 'admin-vehicle-form'],
+            ['POST', '/admin/vehicles/{id}/status', [AdminVehicleController::class, 'changeStatus'], 'admin-vehicle-status'],
+            ['POST', '/admin/vehicles/{id}/delete', [AdminVehicleController::class, 'delete'], 'admin-vehicle-delete'],
+            // Customer: my addresses
+            ['GET', '/my-addresses', [AddressController::class, 'index'], 'my-addresses'],
+            ['GET', '/my-addresses/form', [AddressController::class, 'form'], 'my-address-form'],
+            ['POST', '/my-addresses/form', [AddressController::class, 'save'], 'my-address-form'],
+            ['POST', '/my-addresses/{id}/default', [AddressController::class, 'makeDefault'], 'my-address-default'],
+            ['POST', '/my-addresses/{id}/delete', [AddressController::class, 'delete'], 'my-address-delete'],
+            // Customer: which delivery types can serve one of my addresses
+            ['GET', '/delivery/options', [DeliveryController::class, 'options'], 'delivery-options'],
+        ],
+        'menu' => [
+            'front' => [['my-addresses', 'My addresses', ['customer']]],
+            'owner' => [],
+            'admin' => [['admin-vehicles', 'Vehicles', 'bi-truck'], ['admin-delivery-types', 'Delivery types', 'bi-tags']],
+        ],
+        'slots' => [
+            'profile' => ['front/profile-addresses'],
+            'admin-dashboard' => ['admin/fleet-tile'],
+        ],
+    ],
+
+    // Coupons and coupon types (S1 Achref)
+    'coupon' => [
+        'label' => 'Coupons',
+        'routes' => [
+            ['GET', '/offers', [CouponController::class, 'offers'], 'offers'],
+            ['GET', '/admin/coupon-types', [AdminCouponTypeController::class, 'index'], 'admin-coupon-types'],
+            ['GET', '/admin/coupon-types/form', [AdminCouponTypeController::class, 'form'], 'admin-coupon-type-form'],
+            ['POST', '/admin/coupon-types/form', [AdminCouponTypeController::class, 'save'], 'admin-coupon-type-form'],
+            ['POST', '/admin/coupon-types/{id}/delete', [AdminCouponTypeController::class, 'delete'], 'admin-coupon-type-delete'],
+            ['GET', '/admin/coupons', [AdminCouponController::class, 'index'], 'admin-coupons'],
+            ['GET', '/admin/coupons/form', [AdminCouponController::class, 'form'], 'admin-coupon-form'],
+            ['POST', '/admin/coupons/form', [AdminCouponController::class, 'save'], 'admin-coupon-form'],
+            ['POST', '/admin/coupons/{id}/toggle', [AdminCouponController::class, 'toggle'], 'admin-coupon-toggle'],
+            ['POST', '/admin/coupons/{id}/delete', [AdminCouponController::class, 'delete'], 'admin-coupon-delete'],
+        ],
+        'menu' => [
+            'front' => [['offers', 'Offers']],
+            'admin' => [['admin-coupons', 'Coupons', 'bi-ticket-perforated'], ['admin-coupon-types', 'Coupon types', 'bi-tags']],
+        ],
+        'slots' => [
+            'profile' => ['front/profile-coupons'],
+        ],
+    ],
+
+    // Cart and orders (S4 Zamel)
+    'order' => [
+        'label' => 'Orders',
+        'routes' => [
+            ['GET', '/cart', [CartController::class, 'index'], 'cart'],
+            ['POST', '/cart/add', [CartController::class, 'add'], 'cart-add'],
+            ['POST', '/cart/update', [CartController::class, 'update'], 'cart-update'],
+            ['POST', '/cart/remove', [CartController::class, 'remove'], 'cart-remove'],
+            ['POST', '/cart/empty', [CartController::class, 'clear'], 'cart-empty'],
+            ['GET', '/checkout', [OrderController::class, 'checkoutForm'], 'checkout'],
+            ['POST', '/checkout', [OrderController::class, 'checkout'], 'checkout'],
+            ['GET', '/orders', [OrderController::class, 'index'], 'my-orders'],
+            ['GET', '/orders/{id}', [OrderController::class, 'show'], 'order'],
+            ['POST', '/orders/{id}/cancel', [OrderController::class, 'cancel'], 'order-cancel'],
+            ['GET', '/owner/orders', [OwnerOrderController::class, 'index'], 'owner-orders'],
+            ['GET', '/owner/orders/{id}', [OwnerOrderController::class, 'show'], 'owner-order'],
+            ['POST', '/owner/orders/{id}/status', [OwnerOrderController::class, 'advance'], 'owner-order-status'],
+            ['GET', '/admin/orders', [AdminOrderController::class, 'index'], 'admin-orders'],
+            ['GET', '/admin/orders/{id}', [AdminOrderController::class, 'show'], 'admin-order'],
+            ['POST', '/admin/orders/{id}/delete', [AdminOrderController::class, 'delete'], 'admin-order-delete'],
+        ],
+        'menu' => [
+            'front' => [['cart', 'Cart', ['customer']], ['my-orders', 'My orders', ['customer']]],
+            'owner' => [['owner-orders', 'Orders', 'bi-receipt', ['shop_owner']]],
+            'admin' => [['admin-orders', 'Orders', 'bi-receipt']],
+        ],
+        'slots' => [
+            'profile' => ['front/profile-orders'],
+        ],
     ],
     // Ads and placements (S5 Karim)
     'ad' => [
