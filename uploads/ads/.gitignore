@@ -1,3 +1,5 @@
 # Images uploaded by advertisers (S5 Karim): never committed.
 *
 !.gitignore
+# Except the images of the demo ads 101 to 122 (database/skydrop.sql), so every clone shows them.
+!demo-*
