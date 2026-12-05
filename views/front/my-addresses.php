@@ -4,6 +4,7 @@
  * Variables: $addresses (AddressModel[], the default one first), $max (at most this many addresses).
  */
 $bannerTitle = 'My addresses';
+$bannerParents = [['My profile', 'profile', ['open' => 'addresses']]];
 $bannerLead = 'Where we deliver your orders. Your default address is used first.';
 require VIEW_PATH . '/partials/page-banner.php';
 $full = count($addresses) >= $max;

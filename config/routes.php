@@ -174,12 +174,12 @@ return [
             ['GET', '/delivery/options', [DeliveryController::class, 'options'], 'delivery-options'],
         ],
         'menu' => [
-            'front' => [['my-addresses', 'My addresses', ['customer']]],
+            'front' => [], // My addresses is a panel of My profile (agreed with Hedi and Achref)
             'owner' => [],
             'admin' => [['admin-vehicles', 'Vehicles', 'bi-truck'], ['admin-delivery-types', 'Delivery types', 'bi-tags']],
         ],
         'slots' => [
-            'profile' => ['front/profile-addresses'],
+            'profile' => [], // replaced by the My addresses panel of the profile page
             'admin-dashboard' => ['admin/fleet-tile'],
         ],
     ],

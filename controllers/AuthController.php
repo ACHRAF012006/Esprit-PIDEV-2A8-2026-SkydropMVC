@@ -189,9 +189,18 @@ final class AuthController extends Controller
     {
         Auth::requireAuth();
         $user = $this->currentUserOrLogout();
+        // "My account" is one expandable list: My details, My password and, for customers, My addresses (S6 Hedi's
+        // addresses, moved here from the top menu). ?open=details|password|addresses opens one panel; a panel with an
+        // error opens by itself (in the view).
+        $customer = $user->getRole() === 'customer' && class_exists('AddressController');
+        $open = (string) ($_GET['open'] ?? '');
         $this->render('front/profile', [
             'title' => 'My profile | SKYDROP',
             'user' => $user,
+            'addresses' => $customer ? (new AddressController())->allOf($user->getId()) : null,
+            'maxAddresses' => $customer ? AddressController::MAX_ADDRESSES : 0,
+            'openPanel' => in_array($open, ['details', 'password', 'addresses'], true) ? $open : '',
+            'pageStyles' => ['css/profile.css'],
         ] + $this->formState());
     }
 

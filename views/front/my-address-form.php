@@ -5,7 +5,7 @@
  * The position is picked on the map (assets/js/delivery-maps.js) or typed in the two fields.
  */
 $bannerTitle = $address ? 'Edit ' . $address->getLabel() : 'Add an address';
-$bannerParents = [['My addresses', 'my-addresses']];
+$bannerParents = [['My profile', 'profile', ['open' => 'addresses']], ['My addresses', 'my-addresses']];
 require VIEW_PATH . '/partials/page-banner.php';
 $invalid = static fn (string $name): string => isset($errors[$name]) ? 'is-invalid' : '';
 // The value of a field: what the customer typed (after an error), otherwise the saved value.

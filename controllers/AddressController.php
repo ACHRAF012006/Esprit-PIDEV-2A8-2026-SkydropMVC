@@ -36,6 +36,7 @@ final class AddressController extends Controller
         $addresses = $this->allOf((int) Auth::id());
         $this->render('front/my-addresses', [
             'title' => 'My addresses | SKYDROP',
+            'activeMenu' => 'profile', // My addresses is a panel of My profile now
             'addresses' => $addresses,
             'max' => self::MAX_ADDRESSES,
             'pageStyles' => ['css/delivery.css'],
@@ -57,7 +58,7 @@ final class AddressController extends Controller
         $this->render('front/my-address-form', [
             'title' => ($address ? 'Edit ' . $address->getLabel() : 'Add an address') . ' | SKYDROP',
             'address' => $address,
-            'activeMenu' => 'my-addresses',
+            'activeMenu' => 'profile',
             'pageStyles' => ['css/delivery.css'],
             'pageScripts' => ['js/delivery-maps.js'],
         ] + $this->formState());
