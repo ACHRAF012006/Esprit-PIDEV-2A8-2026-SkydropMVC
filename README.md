@@ -64,7 +64,6 @@ Pages open at `index.php?page=<key>` or at their clean path (for example `/admin
 
 | Module | Member |
 |---|---|
-| Accounts, admin users, MVC base | Achref |
 | Coupons and coupon types | Achref |
 | Shops, plan tiers, wallet | Mili |
 | Products, categories, messages, activity log | Islem |
