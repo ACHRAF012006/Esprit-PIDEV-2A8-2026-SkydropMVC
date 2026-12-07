@@ -25,6 +25,11 @@ $metrics = [
   <?php endforeach; ?>
 </div>
 <p class="<?= $ui['help'] ?> mt-3"><?= (int) $totals['paid'] ?> paid ads. <span class="simulation-badge">Simulation</span> Payments are simulated; views and clicks are counted on the site (the demo ads start with test numbers).</p>
+<?php if ($fraud['clicks'] > 0) : ?>
+  <p class="mt-3 rounded-lg bg-red-50 p-3 text-sm text-red-600"><i class="bi bi-exclamation-triangle" aria-hidden="true"></i>
+    <?= (int) $fraud['clicks'] ?> suspicious clicks on <?= (int) $fraud['ads'] ?> ad<?= $fraud['ads'] === 1 ? '' : 's' ?>, not counted.
+    <a class="sky-link font-medium" href="<?= e(route('admin-ads', ['fraud' => 1])) ?>">See these ads</a></p>
+<?php endif; ?>
 
 <div class="mt-6 grid grid-cols-12 gap-6">
   <div class="<?= $ui['card'] ?> col-span-12 p-5 sm:p-6 xl:col-span-5">

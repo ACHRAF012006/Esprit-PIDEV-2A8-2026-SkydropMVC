@@ -9,7 +9,9 @@
  *   - an ad whose last day is over cannot be approved or activated again;
  *   - a placement never shows more than max_ads ads on the same day (checked when approving and when activating);
  *   - only an approved or active ad can be suspended, only a suspended ad can be activated again;
- *   - a paid ad that is not over cannot be deleted: suspend it instead.
+ *   - a paid ad that is not over cannot be deleted: suspend it instead;
+ *   - click fraud: the ads with suspicious clicks (AdController::recordClick()) are flagged in the list, the overview and
+ *     the statistics, and each ad page shows its click check (verdicts and sources).
  * Auth::requireRole('admin') is the first line of every action, Csrf::check() the second of every POST.
  */
 final class AdminAdController extends Controller
@@ -35,9 +37,13 @@ final class AdminAdController extends Controller
         $status = isset(AdModel::STATUSES[$status]) ? $status : '';
         $payment = (string) ($_GET['payment'] ?? '');
         $payment = in_array($payment, ['paid', 'unpaid'], true) ? $payment : '';
+        $fraud = ($_GET['fraud'] ?? '') === '1'; // only the ads with suspicious clicks
 
         $where = [];
         $args = [];
+        if ($fraud) {
+            $where[] = "a.id IN (SELECT ad_id FROM ad_clicks WHERE verdict = 'suspicious')";
+        }
         if ($status !== '') {
             $where[] = 'a.status = :status';
             $args['status'] = $status;
@@ -55,6 +61,8 @@ final class AdminAdController extends Controller
             'ads' => array_map([AdModel::class, 'fromArray'], $stmt->fetchAll()),
             'status' => $status,
             'payment' => $payment,
+            'fraud' => $fraud,
+            'suspicious' => (new AdController())->suspiciousByAd(),
             'statuses' => AdModel::STATUSES,
             'counts' => $this->countByStatus(),
             'pageStyles' => ['css/ads.css'],
@@ -70,6 +78,8 @@ final class AdminAdController extends Controller
             'title' => $ad->getTitle() . ' | SKYDROP Admin',
             'ad' => $ad,
             'placement' => (new AdminPlacementController())->findById($ad->getPlacementId()),
+            'clicks' => (new AdController())->clickReport($ad->getId()),
+            'verdicts' => AdController::CLICK_VERDICTS,
             'pageStyles' => ['css/ads.css'],
         ] + $this->formState());
     }
@@ -92,6 +102,7 @@ final class AdminAdController extends Controller
                 COALESCE(SUM(CASE WHEN payment_status = 'paid' THEN total_price ELSE 0 END), 0) AS revenue
             FROM ads GROUP BY area ORDER BY ads DESC, area")->fetchAll();
         $top = $this->db->query(AdController::SELECT . ' WHERE a.views > 0 ORDER BY ctr DESC, a.clicks DESC LIMIT 5')->fetchAll();
+        $fraud = $this->db->query("SELECT COUNT(*) AS clicks, COUNT(DISTINCT ad_id) AS ads FROM ad_clicks WHERE verdict = 'suspicious'")->fetch();
 
         $views = (int) $totals['views'];
         $this->render('admin/ad-stats', [
@@ -109,6 +120,7 @@ final class AdminAdController extends Controller
             'byPlacement' => $byPlacement,
             'byArea' => $byArea,
             'top' => array_map([AdModel::class, 'fromArray'], $top),
+            'fraud' => ['clicks' => (int) $fraud['clicks'], 'ads' => (int) $fraud['ads']],
         ]);
     }
 
@@ -194,12 +206,16 @@ final class AdminAdController extends Controller
     public function waitingForApproval(int $limit = 5): array
     {
         if (!Auth::hasRole('admin')) {
-            return ['count' => 0, 'ads' => []];
+            return ['count' => 0, 'ads' => [], 'fraudAds' => 0];
         }
         $stmt = $this->db->prepare(AdController::SELECT . " WHERE a.status = 'pending' ORDER BY a.starts_at, a.id LIMIT :limit");
         $stmt->bindValue('limit', $limit, \PDO::PARAM_INT);
         $stmt->execute();
-        return ['count' => $this->countByStatus()['pending'], 'ads' => array_map([AdModel::class, 'fromArray'], $stmt->fetchAll())];
+        return [
+            'count' => $this->countByStatus()['pending'],
+            'ads' => array_map([AdModel::class, 'fromArray'], $stmt->fetchAll()),
+            'fraudAds' => count((new AdController())->suspiciousByAd()), // ads with suspicious clicks, for the alert line
+        ];
     }
 
     // =================================================================================================

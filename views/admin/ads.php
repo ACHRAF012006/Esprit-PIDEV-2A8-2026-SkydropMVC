@@ -35,8 +35,11 @@ require View::file('partials/ad-tags');
         <option value="unpaid" <?= $payment === 'unpaid' ? 'selected' : '' ?>>Unpaid</option>
       </select>
     </div>
+    <label class="flex h-11 items-center gap-2 text-sm text-gray-700 dark:text-gray-400" for="adFraud">
+      <input type="checkbox" id="adFraud" name="fraud" value="1" <?= $fraud ? 'checked' : '' ?>> Suspicious clicks only
+    </label>
     <button type="submit" class="<?= $ui['outline'] ?>">Filter</button>
-    <?php if ($status !== '' || $payment !== '') : ?>
+    <?php if ($status !== '' || $payment !== '' || $fraud) : ?>
       <a class="sky-link text-sm font-medium" href="<?= e(route('admin-ads')) ?>">Clear the filters</a>
     <?php endif; ?>
   </form>
@@ -83,6 +86,9 @@ require View::file('partials/ad-tags');
             </td>
             <td class="px-5 py-4 text-start sm:px-6">
               <span class="<?= $ui['badge'] ?> <?= $adTags[$ad->getStatus()] ?? '' ?>"><?= e($ad->getStatusLabel()) ?></span>
+              <?php if (isset($suspicious[$ad->getId()])) : ?>
+                <span class="<?= $ui['badge'] ?> bg-red-50 text-red-600 mt-1"><i class="bi bi-exclamation-triangle" aria-hidden="true"></i> <?= (int) $suspicious[$ad->getId()] ?> suspicious clicks</span>
+              <?php endif; ?>
             </td>
             <td class="<?= $ui['td'] ?> whitespace-nowrap"><?= (int) $ad->getViews() ?> / <?= (int) $ad->getClicks() ?>
               <span class="<?= $ui['small'] ?>"><?= e(number_format($ad->getCtr(), 1)) ?> %</span></td>

@@ -10,6 +10,11 @@ $waiting = (new AdminAdController())->waitingForApproval(5);
     <h3 class="text-lg font-semibold text-gray-800 dark:text-white/90">Ads waiting for approval (<?= (int) $waiting['count'] ?>)</h3>
     <a href="<?= e(route('admin-ads', ['status' => 'pending'])) ?>" class="sky-link text-sm font-medium">All pending ads</a>
   </div>
+  <?php if ($waiting['fraudAds'] > 0) : ?>
+    <p class="mx-5 mb-4 rounded-lg bg-red-50 p-3 text-sm text-red-600 sm:mx-6"><i class="bi bi-exclamation-triangle" aria-hidden="true"></i>
+      <?= (int) $waiting['fraudAds'] ?> ad<?= $waiting['fraudAds'] === 1 ? ' has' : 's have' ?> suspicious clicks.
+      <a class="sky-link font-medium" href="<?= e(route('admin-ads', ['fraud' => 1])) ?>">Check them</a></p>
+  <?php endif; ?>
   <?php if (!$waiting['ads']) : ?>
     <p class="border-t border-gray-100 px-5 py-4 text-sm text-gray-500 sm:px-6 dark:border-white/5 dark:text-gray-400">No ad is waiting.</p>
   <?php else : ?>
