@@ -81,6 +81,11 @@ $payable = $ad->getStatus() === 'approved' && !$ad->isPaid();
         <div><dt class="<?= $ui['small'] ?>">Click rate</dt><dd class="text-title-sm font-bold text-gray-800 dark:text-white/90"><?= e(number_format($ad->getCtr(), 1)) ?> %</dd></div>
       </dl>
       <p class="<?= $ui['help'] ?> mt-3">A view is counted when the ad is shown on the site, a click when a visitor opens its link (once per visitor; your own visits do not count).</p>
+      <?php $notCounted = $clicks['counts']['repeat'] + $clicks['counts']['suspicious']; ?>
+      <?php if ($notCounted > 0) : ?>
+        <p class="<?= $ui['help'] ?> mt-2">Protected: <?= (int) $notCounted ?> click<?= $notCounted === 1 ? ' was' : 's were' ?> not counted
+          (<?= (int) $clicks['counts']['repeat'] ?> repeated in the same visit, <?= (int) $clicks['counts']['suspicious'] ?> suspicious: too many from one IP), so you only see real clicks.</p>
+      <?php endif; ?>
     </div>
   </div>
 </div>
