@@ -1,20 +1,5 @@
 <?php
 
-/**
- * S3 Islem - Messages between a customer and a shop (tables conversations and messages).
- *
- * Customer (front office): "Message the shop" on a shop page or "Ask the shop a question" on a product page opens
- * the form; one conversation per customer and shop (UNIQUE shop_id + customer_id), every new message goes into it.
- * Shop owner (back office): the conversations of MY shop, and the answer form.
- *
- * Rules:
- *  - every action starts with Auth::requireRole(); every POST checks the CSRF token first;
- *  - a customer reads only conversations where customer_id = me; an owner only those of the shop where owner_id = me
- *    (the condition is inside the SQL, so another id in the URL gives 404, never someone else's messages);
- *  - the shop must be approved to receive a new conversation; the product a message is about must belong to that shop;
- *  - a message is 2 to 1000 characters (same checks in PHP and forms.js); opening a conversation marks the other
- *    side's messages as read.
- */
 final class MessageController extends Controller
 {
     private \PDO $db;
