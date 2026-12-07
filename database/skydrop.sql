@@ -464,6 +464,24 @@ CREATE TABLE IF NOT EXISTS wallet_movements (
 -- Ads (S5 Karim): a database installed before the creation fee existed gets the kind 'ad_fee' too (running it again changes nothing).
 ALTER TABLE wallet_movements MODIFY kind ENUM('top_up', 'order_payment', 'order_refund', 'order_income', 'ad_payment', 'ad_fee') NOT NULL;
 
+-- Ads (S5 Karim): every click on an ad's link, and the verdict of the click-fraud check (AdController::click()).
+-- counted = a real click (ads.clicks + 1); own = the advertiser on their own ad; repeat = the same visitor again in the
+-- same session; suspicious = the same IP already clicked this ad CLICK_LIMIT times within CLICK_WINDOW minutes.
+-- Only counted clicks are paid for and shown as clicks; the others stay here so the administrator can see them.
+CREATE TABLE IF NOT EXISTS ad_clicks (
+    id         INT UNSIGNED NOT NULL AUTO_INCREMENT,
+    ad_id      INT UNSIGNED NOT NULL,
+    user_id    INT UNSIGNED NULL,
+    ip_address VARCHAR(45)  NOT NULL DEFAULT '',
+    verdict    ENUM('counted', 'own', 'repeat', 'suspicious') NOT NULL,
+    clicked_at DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    PRIMARY KEY (id),
+    KEY idx_ad_clicks_window (ad_id, ip_address, clicked_at),
+    KEY idx_ad_clicks_verdict (verdict, ad_id),
+    CONSTRAINT fk_ad_clicks_ad FOREIGN KEY (ad_id) REFERENCES ads (id) ON DELETE CASCADE,
+    CONSTRAINT fk_ad_clicks_user FOREIGN KEY (user_id) REFERENCES users (id) ON DELETE SET NULL
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
 -- ============================================================
 -- DEMO DATA
 -- ============================================================
@@ -736,6 +754,23 @@ INSERT INTO ads (id, advertiser_id, placement_id, title, description, image, lin
     'demo-siliana-siliana-pistache.webp', 'https://siliana-pistache.skydrop.test', 'Siliana', 30, CURDATE() - INTERVAL 2 DAY, CURDATE() + INTERVAL 27 DAY,
     180.000, 'active', NULL, 'paid', 'card', 'SIM-DEMO122', NOW() - INTERVAL 3 DAY, 377, 13, NOW() - INTERVAL 4 DAY)
 ON DUPLICATE KEY UPDATE starts_at = VALUES(starts_at), ends_at = VALUES(ends_at), status = 'active', payment_status = 'paid';
+
+-- Ads (S5 Karim): demo clicks for the click-fraud check. Ad 105 (Bizerte) was clicked 10 times in 6 minutes from one IP:
+-- 3 counted, then 7 suspicious, so the administrator sees an alert on it. Ad 117 (Monastir) has 2 repeats.
+INSERT IGNORE INTO ad_clicks (id, ad_id, user_id, ip_address, verdict, clicked_at) VALUES
+(1, 105, NULL, '41.226.17.88', 'counted',    NOW() - INTERVAL 66 MINUTE),
+(2, 105, NULL, '41.226.17.88', 'counted',    NOW() - INTERVAL 65 MINUTE),
+(3, 105, NULL, '41.226.17.88', 'counted',    NOW() - INTERVAL 65 MINUTE),
+(4, 105, NULL, '41.226.17.88', 'suspicious', NOW() - INTERVAL 64 MINUTE),
+(5, 105, NULL, '41.226.17.88', 'suspicious', NOW() - INTERVAL 64 MINUTE),
+(6, 105, NULL, '41.226.17.88', 'suspicious', NOW() - INTERVAL 63 MINUTE),
+(7, 105, NULL, '41.226.17.88', 'suspicious', NOW() - INTERVAL 62 MINUTE),
+(8, 105, NULL, '41.226.17.88', 'suspicious', NOW() - INTERVAL 62 MINUTE),
+(9, 105, NULL, '41.226.17.88', 'suspicious', NOW() - INTERVAL 61 MINUTE),
+(10, 105, NULL, '41.226.17.88', 'suspicious', NOW() - INTERVAL 60 MINUTE),
+(11, 117, 3, '197.15.2.140', 'counted',     NOW() - INTERVAL 2 DAY),
+(12, 117, 3, '197.15.2.140', 'repeat',      NOW() - INTERVAL 2 DAY),
+(13, 117, 3, '197.15.2.140', 'repeat',      NOW() - INTERVAL 2 DAY);
 
 -- Wallet (S2 Mili): the demo customer (3) and the demo advertiser (4) start with a simulated top-up.
 INSERT IGNORE INTO wallets (user_id, balance) VALUES
