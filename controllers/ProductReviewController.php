@@ -1,17 +1,6 @@
 <?php
 
-/**
- * S3 Islem - Customer reviews of a product (table product_reviews): write, change and delete.
- *
- * Rules:
- *  - only a signed-in CUSTOMER writes a review, one per product (UNIQUE product_id + user_id): sending the form again
- *    changes the existing review instead of adding a second one;
- *  - a customer changes or deletes only their OWN review; an administrator can delete any review (moderation);
- *  - a review hidden by an administrator (is_hidden = 1) is left out of the list and of the average, but its author
- *    still sees it, with a note;
- *  - every POST checks the CSRF token first; the form has the same checks in PHP and in forms.js.
- * The product page (ProductController::product) reads the list with forProduct(), starCounts() and ofUser().
- */
+
 final class ProductReviewController extends Controller
 {
     private \PDO $db;

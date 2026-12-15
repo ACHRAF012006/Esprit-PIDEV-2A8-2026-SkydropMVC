@@ -55,6 +55,7 @@ final class OwnerAdController extends Controller
         $this->render('owner/ad', [
             'title' => $ad->getTitle() . ' | SKYDROP Back office',
             'ad' => $ad,
+            'clicks' => (new AdController())->clickReport($ad->getId()),
             'pageStyles' => ['css/ads.css'],
         ]);
     }

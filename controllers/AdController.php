@@ -26,6 +26,17 @@ final class AdController extends Controller
     /** Folder of the uploaded ad images (not in git: uploads/ads/.gitignore). */
     public const IMAGE_DIR = 'uploads/ads';
 
+    /** Click-fraud check: from the same IP, at most CLICK_LIMIT clicks on one ad within CLICK_WINDOW minutes are believed. */
+    public const CLICK_LIMIT = 3;
+    public const CLICK_WINDOW = 10;
+    /** The verdicts of a click (ad_clicks.verdict), with their labels. */
+    public const CLICK_VERDICTS = [
+        'counted'    => 'Counted',
+        'repeat'     => 'Repeat in the same visit',
+        'own'        => "Advertiser's own click",
+        'suspicious' => 'Suspicious (too many from one IP)',
+    ];
+
     /**
      * An ad with the name of its placement (JOIN ad_placements) and of its advertiser (JOIN users), plus the
      * click-through rate computed by MySQL: clicks / views x 100 (NULLIF: no division by zero when views = 0).
@@ -168,18 +179,96 @@ final class AdController extends Controller
         return ['near' => $near, 'others' => $others, 'area' => $area];
     }
 
-    /** GET index.php?page=ad-click&id=5: counts a click, then opens the link of the ad (only an active ad with a link). */
+    /**
+     * GET index.php?page=ad-click&id=5: judges the click (click-fraud check), counts it only when it is real, then opens
+     * the link of the ad (only an active ad with a link). The visitor always reaches the offer: only the counting changes.
+     */
     public function click(string $id): void
     {
         $ad = $this->findById((int) $id);
         if ($ad === null || $ad->getStatus() !== 'active' || $ad->getLink() === null) {
             abort(404);
         }
-        $this->count('clicks', $ad);
+        $this->recordClick($ad);
         // The link was checked when the ad was saved (http:// or https:// only), so this is not an open redirect:
         // only the address stored with the ad can be opened.
         header('Location: ' . $ad->getLink());
         exit;
+    }
+
+    /**
+     * The click-fraud check. Every click is written in ad_clicks with its verdict; only a 'counted' click adds 1 to
+     * ads.clicks (what the advertiser pays for and sees):
+     *   own        - the advertiser clicking their own ad;
+     *   repeat     - the same visitor again in the same session (refresh, double click);
+     *   suspicious - the same IP already clicked this ad CLICK_LIMIT times in the last CLICK_WINDOW minutes, for example
+     *                a script that deletes its cookies to look like a new visitor each time;
+     *   counted    - every other click.
+     */
+    private function recordClick(AdModel $ad): string
+    {
+        $ip = substr((string) ($_SERVER['REMOTE_ADDR'] ?? ''), 0, 45);
+        if (Auth::id() === $ad->getAdvertiserId()) {
+            $verdict = 'own';
+        } elseif (!empty($_SESSION['ad_counted']['clicks'][$ad->getId()])) {
+            $verdict = 'repeat';
+        } else {
+            // Every click of this IP on this ad in the window, whatever its verdict: a script that keeps clicking stays blocked.
+            $stmt = $this->db->prepare("SELECT COUNT(*) FROM ad_clicks WHERE ad_id = :ad AND ip_address = :ip
+                AND verdict <> 'own' AND clicked_at > NOW() - INTERVAL :minutes MINUTE");
+            $stmt->bindValue('ad', $ad->getId(), \PDO::PARAM_INT);
+            $stmt->bindValue('ip', $ip);
+            $stmt->bindValue('minutes', self::CLICK_WINDOW, \PDO::PARAM_INT);
+            $stmt->execute();
+            $verdict = (int) $stmt->fetchColumn() >= self::CLICK_LIMIT ? 'suspicious' : 'counted';
+        }
+        $stmt = $this->db->prepare('INSERT INTO ad_clicks (ad_id, user_id, ip_address, verdict) VALUES (:ad, :user, :ip, :verdict)');
+        $stmt->execute(['ad' => $ad->getId(), 'user' => Auth::id(), 'ip' => $ip, 'verdict' => $verdict]);
+        if ($verdict === 'counted') {
+            $_SESSION['ad_counted']['clicks'][$ad->getId()] = true;
+            $stmt = $this->db->prepare('UPDATE ads SET clicks = clicks + 1 WHERE id = :id');
+            $stmt->execute(['id' => $ad->getId()]);
+        }
+        return $verdict;
+    }
+
+    /**
+     * For the ad pages of the administrator and the advertiser: how many clicks of each verdict the ad received, and its
+     * last suspicious clicks (time and IP, the end of the IP hidden).
+     */
+    public function clickReport(int $adId): array
+    {
+        $counts = array_fill_keys(array_keys(self::CLICK_VERDICTS), 0);
+        $stmt = $this->db->prepare('SELECT verdict, COUNT(*) AS n FROM ad_clicks WHERE ad_id = :ad GROUP BY verdict');
+        $stmt->execute(['ad' => $adId]);
+        foreach ($stmt->fetchAll() as $row) {
+            $counts[$row['verdict']] = (int) $row['n'];
+        }
+        $stmt = $this->db->prepare("SELECT ip_address, COUNT(*) AS n, MIN(clicked_at) AS first_at, MAX(clicked_at) AS last_at
+            FROM ad_clicks WHERE ad_id = :ad AND verdict = 'suspicious' GROUP BY ip_address ORDER BY last_at DESC LIMIT 10");
+        $stmt->execute(['ad' => $adId]);
+        $sources = array_map(fn (array $r): array => ['ip' => self::maskIp((string) $r['ip_address'])] + $r, $stmt->fetchAll());
+        return ['counts' => $counts, 'sources' => $sources];
+    }
+
+    /** ad id => number of suspicious clicks, for the alerts of the administrator's list (only ads that have some). */
+    public function suspiciousByAd(): array
+    {
+        $out = [];
+        foreach ($this->db->query("SELECT ad_id, COUNT(*) AS n FROM ad_clicks WHERE verdict = 'suspicious' GROUP BY ad_id") as $row) {
+            $out[(int) $row['ad_id']] = (int) $row['n'];
+        }
+        return $out;
+    }
+
+    /** "41.226.17.88" -> "41.226.17.x"; an IPv6 address keeps its first 4 groups: the administrator sees the source, not the person. */
+    public static function maskIp(string $ip): string
+    {
+        if (str_contains($ip, ':')) {
+            return implode(':', array_slice(explode(':', $ip), 0, 4)) . ':...';
+        }
+        $parts = explode('.', $ip);
+        return count($parts) === 4 ? $parts[0] . '.' . $parts[1] . '.' . $parts[2] . '.x' : $ip;
     }
 
     // =================================================================================================
@@ -215,8 +304,8 @@ final class AdController extends Controller
     }
 
     /**
-     * Counts a view or a click, at most once per visitor session for each ad (refreshing the page does not add more),
-     * and never the advertiser looking at their own ad: the statistics stay honest.
+     * Counts a view, at most once per visitor session for each ad (refreshing the page does not add more), and never the
+     * advertiser looking at their own ad. (Clicks go through recordClick(), which also checks for click fraud.)
      */
     private function count(string $what, AdModel $ad): void
     {
@@ -224,9 +313,7 @@ final class AdController extends Controller
             return;
         }
         $_SESSION['ad_counted'][$what][$ad->getId()] = true;
-        $stmt = $this->db->prepare($what === 'clicks'
-            ? 'UPDATE ads SET clicks = clicks + 1 WHERE id = :id'
-            : 'UPDATE ads SET views = views + 1 WHERE id = :id');
+        $stmt = $this->db->prepare('UPDATE ads SET views = views + 1 WHERE id = :id');
         $stmt->execute(['id' => $ad->getId()]);
     }
 }

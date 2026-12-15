@@ -96,4 +96,42 @@ $noteForm = match (true) {
         A pending ad can be approved or rejected, an approved or active ad suspended, a suspended ad activated again.</p>
     <?php endif; ?>
   </div>
+
+  <div class="<?= $ui['card'] ?> col-span-12 p-5 sm:p-6">
+    <div class="flex flex-wrap items-center justify-between gap-3">
+      <h3 class="text-lg font-semibold text-gray-800 dark:text-white/90">Click check</h3>
+      <?php if ($clicks['counts']['suspicious'] > 0) : ?>
+        <span class="<?= $ui['badge'] ?> bg-red-50 text-red-600"><i class="bi bi-exclamation-triangle" aria-hidden="true"></i> <?= (int) $clicks['counts']['suspicious'] ?> suspicious clicks</span>
+      <?php else : ?>
+        <span class="<?= $ui['badge'] ?> bg-green-50 text-green-600">No suspicious click</span>
+      <?php endif; ?>
+    </div>
+    <p class="<?= $ui['help'] ?>">Every click on the ad's link is checked. Only counted clicks are shown to the advertiser as clicks. From one IP,
+      at most <?= (int) AdController::CLICK_LIMIT ?> clicks on this ad within <?= (int) AdController::CLICK_WINDOW ?> minutes are believed; the next ones are suspicious.</p>
+    <dl class="mt-4 grid grid-cols-2 gap-4 sm:grid-cols-4">
+      <?php foreach ($verdicts as $key => $label) : ?>
+        <div><dt class="<?= $ui['small'] ?>"><?= e($label) ?></dt><dd class="text-title-sm font-bold text-gray-800 dark:text-white/90"><?= (int) $clicks['counts'][$key] ?></dd></div>
+      <?php endforeach; ?>
+    </dl>
+    <?php if ($clicks['sources']) : ?>
+      <div class="mt-4 max-w-full overflow-x-auto">
+        <table class="min-w-full">
+          <thead class="border-y border-gray-100 dark:border-white/5">
+            <tr><th class="<?= $ui['th'] ?>">Source (IP)</th><th class="<?= $ui['th'] ?>">Suspicious clicks</th><th class="<?= $ui['th'] ?>">First</th><th class="<?= $ui['th'] ?>">Last</th></tr>
+          </thead>
+          <tbody class="divide-y divide-gray-100 dark:divide-white/5">
+            <?php foreach ($clicks['sources'] as $source) : ?>
+              <tr>
+                <td class="<?= $ui['td'] ?>"><?= e($source['ip']) ?></td>
+                <td class="<?= $ui['td'] ?>"><?= (int) $source['n'] ?></td>
+                <td class="<?= $ui['td'] ?> whitespace-nowrap"><?= e((string) $source['first_at']) ?></td>
+                <td class="<?= $ui['td'] ?> whitespace-nowrap"><?= e((string) $source['last_at']) ?></td>
+              </tr>
+            <?php endforeach; ?>
+          </tbody>
+        </table>
+      </div>
+      <p class="<?= $ui['help'] ?> mt-2">The end of each IP is hidden. If the clicks look like an attack, suspend the ad with a note.</p>
+    <?php endif; ?>
+  </div>
 </div>
