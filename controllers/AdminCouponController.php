@@ -1,239 +1,430 @@
 <?php
+// S1 Achref - Controller: coupons (back office, admin only).
+// Part 1: the CRUD functions (SQL with PDO, prepare + execute).
+// Part 2: the pages called by the router (config/routes.php): list, form, save, activate/deactivate, delete.
 
-/**
- * S1 - Administrator: coupons. List (JOIN coupon_types for the type, LEFT JOIN coupon_uses for the number of uses,
- * filters by status and code), add, edit, activate / deactivate, delete. Auth::requireRole('admin') is the first line
- * of every action; every query is a prepared statement with named parameters.
- * Rules: unique code in capitals; the value depends on the type's kind (percent 1-100, fixed > 0, free delivery none);
- * the end date is on or after the start date; limits empty or >= 1; a coupon already used cannot be deleted.
- */
-final class AdminCouponController extends Controller
+class AdminCouponController extends Controller
 {
-    protected string $layout = 'admin';
-    private \PDO $db;
+    // ============ Part 1: CRUD ============
 
-    /** Status filters of the list => their label. */
-    public const STATUSES = [
-        'running'   => 'Running now',
-        'scheduled' => 'Not started',
-        'expired'   => 'Expired',
-        'inactive'  => 'Deactivated',
-    ];
-
-    public function __construct()
+    // Read: the coupons with their type (JOIN coupon_types) and their number of uses (LEFT JOIN coupon_uses).
+    // $code and $status are the filters of the list (empty = no filter).
+    public function listCoupons($code, $status)
     {
-        $this->db = \Database::getConnexion();
-    }
-
-    public function index(): void
-    {
-        Auth::requireRole('admin');
-        $status = (string) ($_GET['status'] ?? '');
-        $status = isset(self::STATUSES[$status]) ? $status : '';
-        $q = strtoupper(trim(mb_substr((string) ($_GET['q'] ?? ''), 0, 20)));
-
-        $where = [];
-        $args = [];
-        if ($q !== '') {
-            $where[] = 'c.code LIKE :q';
-            $args['q'] = '%' . $q . '%';
+        $sql = 'SELECT c.*, t.name AS type_name, t.key_name AS type_key, COUNT(u.id) AS uses_count
+                FROM coupons c
+                JOIN coupon_types t ON t.id = c.type_id
+                LEFT JOIN coupon_uses u ON u.coupon_id = c.id
+                WHERE 1 = 1';
+        $params = [];
+        if ($code != '') {
+            $sql .= ' AND c.code LIKE :code';
+            $params['code'] = '%' . $code . '%';
         }
-        // The status is computed from is_active and the dates (CURDATE() = today on the database server).
-        $where[] = match ($status) {
-            'running' => 'c.is_active = 1 AND c.starts_at <= CURDATE() AND c.ends_at >= CURDATE()',
-            'scheduled' => 'c.is_active = 1 AND c.starts_at > CURDATE()',
-            'expired' => 'c.ends_at < CURDATE()',
-            'inactive' => 'c.is_active = 0',
-            default => '1 = 1',
-        };
-        $stmt = $this->db->prepare('SELECT c.*, t.name AS type_name, t.key_name AS type_key, COUNT(u.id) AS uses_count
-            FROM coupons c
-            JOIN coupon_types t ON t.id = c.type_id
-            LEFT JOIN coupon_uses u ON u.coupon_id = c.id
-            WHERE ' . implode(' AND ', $where) . '
-            GROUP BY c.id
-            ORDER BY c.ends_at DESC, c.code');
-        $stmt->execute($args);
+        if ($status == 'running') {
+            $sql .= ' AND c.is_active = 1 AND c.starts_at <= CURDATE() AND c.ends_at >= CURDATE()';
+        } elseif ($status == 'scheduled') {
+            $sql .= ' AND c.is_active = 1 AND c.starts_at > CURDATE()';
+        } elseif ($status == 'expired') {
+            $sql .= ' AND c.ends_at < CURDATE()';
+        } elseif ($status == 'inactive') {
+            $sql .= ' AND c.is_active = 0';
+        }
+        $sql .= ' GROUP BY c.id ORDER BY c.ends_at DESC, c.code';
 
-        $this->render('admin/coupons', [
-            'title' => 'Coupons | SKYDROP Admin',
-            'coupons' => array_map([CouponModel::class, 'fromArray'], $stmt->fetchAll()),
-            'statuses' => self::STATUSES,
-            'filters' => ['status' => $status, 'q' => $q],
-            'today' => date('Y-m-d'),
-        ]);
+        $db = Database::getConnexion();
+        try {
+            $query = $db->prepare($sql);
+            $query->execute($params);
+            return $query->fetchAll();
+        } catch (Exception $e) {
+            die('Error: ' . $e->getMessage());
+        }
     }
 
-    /** Add (no id) or edit (?id=) a coupon. */
-    public function form(): void
+    // Read: one coupon with its type and its number of uses, or false if it does not exist.
+    public function getCoupon($id)
+    {
+        $sql = 'SELECT c.*, t.name AS type_name, t.key_name AS type_key, COUNT(u.id) AS uses_count
+                FROM coupons c
+                JOIN coupon_types t ON t.id = c.type_id
+                LEFT JOIN coupon_uses u ON u.coupon_id = c.id
+                WHERE c.id = :id
+                GROUP BY c.id';
+        $db = Database::getConnexion();
+        try {
+            $query = $db->prepare($sql);
+            $query->execute(['id' => $id]);
+            return $query->fetch();
+        } catch (Exception $e) {
+            die('Error: ' . $e->getMessage());
+        }
+    }
+
+    // Create
+    public function addCoupon($coupon)
+    {
+        $sql = 'INSERT INTO coupons (code, type_id, value, min_order, starts_at, ends_at, max_uses, per_user_limit, is_active, created_by)
+                VALUES (:code, :type_id, :value, :min_order, :starts_at, :ends_at, :max_uses, :per_user_limit, :is_active, :created_by)';
+        $db = Database::getConnexion();
+        try {
+            $query = $db->prepare($sql);
+            $query->execute([
+                'code' => $coupon->getCode(),
+                'type_id' => $coupon->getTypeId(),
+                'value' => $coupon->getValue(),
+                'min_order' => $coupon->getMinOrder(),
+                'starts_at' => $coupon->getStartsAt(),
+                'ends_at' => $coupon->getEndsAt(),
+                'max_uses' => $coupon->getMaxUses(),
+                'per_user_limit' => $coupon->getPerUserLimit(),
+                'is_active' => $coupon->getIsActive(),
+                'created_by' => $coupon->getCreatedBy(),
+            ]);
+        } catch (Exception $e) {
+            die('Error: ' . $e->getMessage());
+        }
+    }
+
+    // Update
+    public function updateCoupon($coupon, $id)
+    {
+        $sql = 'UPDATE coupons SET code = :code, type_id = :type_id, value = :value, min_order = :min_order,
+                    starts_at = :starts_at, ends_at = :ends_at, max_uses = :max_uses,
+                    per_user_limit = :per_user_limit, is_active = :is_active
+                WHERE id = :id';
+        $db = Database::getConnexion();
+        try {
+            $query = $db->prepare($sql);
+            $query->execute([
+                'id' => $id,
+                'code' => $coupon->getCode(),
+                'type_id' => $coupon->getTypeId(),
+                'value' => $coupon->getValue(),
+                'min_order' => $coupon->getMinOrder(),
+                'starts_at' => $coupon->getStartsAt(),
+                'ends_at' => $coupon->getEndsAt(),
+                'max_uses' => $coupon->getMaxUses(),
+                'per_user_limit' => $coupon->getPerUserLimit(),
+                'is_active' => $coupon->getIsActive(),
+            ]);
+        } catch (Exception $e) {
+            die('Error: ' . $e->getMessage());
+        }
+    }
+
+    // Update only the status: 1 = active, 0 = deactivated.
+    public function setActive($id, $active)
+    {
+        $sql = 'UPDATE coupons SET is_active = :is_active WHERE id = :id';
+        $db = Database::getConnexion();
+        try {
+            $query = $db->prepare($sql);
+            $query->execute(['id' => $id, 'is_active' => $active]);
+        } catch (Exception $e) {
+            die('Error: ' . $e->getMessage());
+        }
+    }
+
+    // Delete
+    public function deleteCoupon($id)
+    {
+        $sql = 'DELETE FROM coupons WHERE id = :id';
+        $db = Database::getConnexion();
+        try {
+            $query = $db->prepare($sql);
+            $query->execute(['id' => $id]);
+        } catch (Exception $e) {
+            die('Error: ' . $e->getMessage());
+        }
+    }
+
+    // Is this code already used by another coupon? ($id = the coupon being edited, 0 for a new one)
+    public function codeExists($code, $id)
+    {
+        $sql = 'SELECT COUNT(*) FROM coupons WHERE code = :code AND id <> :id';
+        $db = Database::getConnexion();
+        try {
+            $query = $db->prepare($sql);
+            $query->execute(['code' => $code, 'id' => $id]);
+            return $query->fetchColumn() > 0;
+        } catch (Exception $e) {
+            die('Error: ' . $e->getMessage());
+        }
+    }
+
+    // The status filters of the list.
+    public function statuses()
+    {
+        return [
+            'running' => 'Running now',
+            'scheduled' => 'Not started',
+            'expired' => 'Expired',
+            'inactive' => 'Deactivated',
+        ];
+    }
+
+    // ============ Part 2: pages ============
+
+    // GET admin-coupons: the list, with the filters ?q=CODE&status=expired
+    public function index()
     {
         Auth::requireRole('admin');
-        $coupon = isset($_GET['id']) ? ($this->find((int) $_GET['id']) ?? abort(404)) : null;
-        $this->render('admin/coupon-form', [
-            'title' => ($coupon ? 'Edit ' . $coupon->getCode() : 'Add a coupon') . ' | SKYDROP Admin',
-            'coupon' => $coupon,
-            'types' => (new AdminCouponTypeController())->all(),
-            'pageScripts' => ['js/coupons.js'],
-        ] + $this->formState());
+        $code = '';
+        if (isset($_GET['q'])) {
+            $code = strtoupper(trim($_GET['q']));
+        }
+        $status = '';
+        if (isset($_GET['status'])) {
+            $status = $_GET['status'];
+        }
+        // The variables used by the view, then the view itself
+        $title = 'Coupons | SKYDROP Admin';
+        $coupons = $this->listCoupons($code, $status);
+        $statuses = $this->statuses();
+        $today = date('Y-m-d');
+        require VIEW_PATH . '/admin/coupons.php';
     }
 
-    public function save(): void
+    public function draft()
     {
         Auth::requireRole('admin');
         Csrf::check();
-        $id = (int) ($_POST['id'] ?? 0);
-        $coupon = $id > 0 ? ($this->find($id) ?? abort(404)) : null;
-        $back = $coupon ? route('admin-coupon-form', ['id' => $id]) : route('admin-coupon-form');
-
-        $v = (new Validator($_POST))
-            ->required('code')->minLen('code', 3)->maxLen('code', 20)
-            ->required('type_id')->int('type_id', 1)
-            ->decimal('min_order', 0)
-            ->required('starts_at')->required('ends_at')
-            ->int('max_uses', 1)->int('per_user_limit', 1);
-        $errors = $v->errors();
-
-        $code = strtoupper($v->get('code'));
-        if (!isset($errors['code']) && !preg_match('/^[A-Z0-9]{3,20}$/', $code)) {
-            $errors['code'] = 'Use 3 to 20 letters or digits, no spaces.';
+        header('Content-Type: application/json');
+        header('Cache-Control: no-store');
+        $description = $_POST['description'] ?? '';
+        if (!is_string($description) || trim($description) === '' || strlen($description) > 4000 || !preg_match('/^.{1,1000}$/usD', $description)) {
+            http_response_code(422);
+            echo json_encode(['error' => 'Enter a coupon description of up to 1,000 characters.']);
+            return;
         }
-        if (!isset($errors['code']) && $this->codeTaken($code, $id)) {
+        try {
+            $types = (new AdminCouponTypeController())->listTypes();
+            echo json_encode(GeminiCouponDraft::generate(trim($description), $types));
+        } catch (RuntimeException $e) {
+            http_response_code($e instanceof UnexpectedValueException ? 422 : 502);
+            echo json_encode(['error' => $e->getMessage()]);
+        }
+    }
+
+    // GET admin-coupon-form: empty form (add) or filled form (?id=5, edit).
+    public function form()
+    {
+        Auth::requireRole('admin');
+        $id = 0;
+        $usesCount = 0;
+        $form = [
+            'code' => '', 'type_id' => '', 'value' => '', 'min_order' => '',
+            'starts_at' => date('Y-m-d'), 'ends_at' => '', 'max_uses' => '', 'per_user_limit' => '1', 'is_active' => 1,
+        ];
+        if (isset($_GET['id'])) {
+            $id = (int) $_GET['id'];
+            $form = $this->getCoupon($id);
+            if (!$form) {
+                abort(404);
+            }
+            $usesCount = $form['uses_count'];
+            // Show 10.000 as 10 in the form
+            if ($form['value'] !== null) {
+                $form['value'] = (float) $form['value'];
+            }
+            $form['min_order'] = (float) $form['min_order'];
+        }
+        $this->showForm($id, $form, [], $usesCount);
+    }
+
+    // POST admin-coupon-form: check the form, then add or update.
+    public function save()
+    {
+        Auth::requireRole('admin');
+        Csrf::check();
+
+        $id = (int) $_POST['id'];
+        $usesCount = 0;
+        if ($id > 0) {
+            $old = $this->getCoupon($id);
+            if (!$old) {
+                abort(404);
+            }
+            $usesCount = $old['uses_count'];
+        }
+
+        // The typed values (shown again in the form if there is an error)
+        $form = [
+            'code' => strtoupper(trim($_POST['code'])),
+            'type_id' => $_POST['type_id'],
+            'value' => isset($_POST['value']) ? trim($_POST['value']) : '',
+            'min_order' => trim($_POST['min_order']),
+            'starts_at' => $_POST['starts_at'],
+            'ends_at' => $_POST['ends_at'],
+            'max_uses' => trim($_POST['max_uses']),
+            'per_user_limit' => trim($_POST['per_user_limit']),
+            'is_active' => isset($_POST['is_active']) ? 1 : 0,
+        ];
+
+        // ---- Validation (the same messages as the JavaScript checks of the form) ----
+        $errors = [];
+
+        // Code: 3 to 20 letters or digits, unique
+        if ($form['code'] == '') {
+            $errors['code'] = 'This field is required.';
+        } elseif (strlen($form['code']) < 3 || strlen($form['code']) > 20 || !ctype_alnum($form['code'])) {
+            $errors['code'] = 'Use 3 to 20 letters or digits, no spaces.';
+        } elseif ($this->codeExists($form['code'], $id)) {
             $errors['code'] = 'Another coupon already uses this code.';
         }
 
-        // The value depends on the kind of the chosen type (read from the database, never from the form).
-        $type = isset($errors['type_id']) ? null : (new AdminCouponTypeController())->find((int) $v->get('type_id'));
-        if (!isset($errors['type_id']) && !$type) {
-            $errors['type_id'] = 'Invalid choice.';
-        }
-        $value = null;
-        if ($type && $type->needsValue()) {
-            $raw = $v->get('value');
-            if ($raw === '') {
-                $errors['value'] = 'This field is required.';
-            } elseif (!is_numeric($raw)) {
-                $errors['value'] = 'Must be a number.';
-            } elseif ($type->getKeyName() === 'percent' && ((float) $raw < 1 || (float) $raw > 100)) {
-                $errors['value'] = 'Number out of range (1 to 100).';
-            } elseif ($type->getKeyName() !== 'percent' && (float) $raw < 0.001) {
-                $errors['value'] = 'Number out of range.';
-            } else {
-                $value = round((float) $raw, 3);
+        // Type: must exist. Its kind is read from the database, never from the form.
+        $type = false;
+        if ($form['type_id'] == '') {
+            $errors['type_id'] = 'This field is required.';
+        } else {
+            $typeController = new AdminCouponTypeController();
+            $type = $typeController->getType((int) $form['type_id']);
+            if (!$type) {
+                $errors['type_id'] = 'Invalid choice.';
             }
         }
 
-        $starts = $v->get('starts_at');
-        $ends = $v->get('ends_at');
-        if (!isset($errors['starts_at']) && !$this->isDate($starts)) {
+        // Value: depends on the kind of the type
+        $value = null;
+        if ($type && $type['needs_value'] == 1) {
+            if ($form['value'] == '') {
+                $errors['value'] = 'This field is required.';
+            } elseif (!is_numeric($form['value'])) {
+                $errors['value'] = 'Must be a number.';
+            } elseif ($type['key_name'] == 'percent' && ($form['value'] < 1 || $form['value'] > 100)) {
+                $errors['value'] = 'Number out of range (1 to 100).';
+            } elseif ($type['key_name'] == 'fixed' && $form['value'] <= 0) {
+                $errors['value'] = 'Number out of range.';
+            } else {
+                $value = (float) $form['value'];
+            }
+        }
+
+        // Minimum order: empty or a number >= 0
+        $minOrder = 0;
+        if ($form['min_order'] != '') {
+            if (!is_numeric($form['min_order'])) {
+                $errors['min_order'] = 'Must be a number.';
+            } elseif ($form['min_order'] < 0) {
+                $errors['min_order'] = 'Number out of range.';
+            } else {
+                $minOrder = (float) $form['min_order'];
+            }
+        }
+
+        // Dates: required, real dates, the end on or after the start
+        if ($form['starts_at'] == '') {
+            $errors['starts_at'] = 'This field is required.';
+        } elseif (!$this->isDate($form['starts_at'])) {
             $errors['starts_at'] = 'Write a date, for example 2026-12-01.';
         }
-        if (!isset($errors['ends_at']) && !$this->isDate($ends)) {
+        if ($form['ends_at'] == '') {
+            $errors['ends_at'] = 'This field is required.';
+        } elseif (!$this->isDate($form['ends_at'])) {
             $errors['ends_at'] = 'Write a date, for example 2026-12-31.';
-        }
-        if (!isset($errors['starts_at']) && !isset($errors['ends_at']) && $ends < $starts) {
+        } elseif (!isset($errors['starts_at']) && $form['ends_at'] < $form['starts_at']) {
             $errors['ends_at'] = 'The end must be on or after the start.';
         }
 
-        $maxUses = $v->get('max_uses') === '' ? null : (int) $v->get('max_uses');
-        if ($coupon && $maxUses !== null && !isset($errors['max_uses']) && $maxUses < $coupon->getUsesCount()) {
-            $errors['max_uses'] = 'This coupon was already used ' . $coupon->getUsesCount() . ' times: the limit cannot be lower.';
+        // Limits: empty (no limit) or a whole number >= 1
+        $maxUses = null;
+        if ($form['max_uses'] != '') {
+            if (!ctype_digit($form['max_uses'])) {
+                $errors['max_uses'] = 'Must be a whole number.';
+            } elseif ($form['max_uses'] < 1) {
+                $errors['max_uses'] = 'Number out of range.';
+            } elseif ($form['max_uses'] < $usesCount) {
+                $errors['max_uses'] = 'This coupon was already used ' . $usesCount . ' times: the limit cannot be lower.';
+            } else {
+                $maxUses = (int) $form['max_uses'];
+            }
+        }
+        $perUserLimit = null;
+        if ($form['per_user_limit'] != '') {
+            if (!ctype_digit($form['per_user_limit'])) {
+                $errors['per_user_limit'] = 'Must be a whole number.';
+            } elseif ($form['per_user_limit'] < 1) {
+                $errors['per_user_limit'] = 'Number out of range.';
+            } else {
+                $perUserLimit = (int) $form['per_user_limit'];
+            }
         }
 
-        if ($errors) {
-            $_SESSION['errors'] = $errors;
-            $_SESSION['old'] = array_intersect_key($_POST, array_flip(['code', 'type_id', 'value', 'min_order', 'starts_at', 'ends_at', 'max_uses', 'per_user_limit', 'is_active']));
-            $this->redirect($back);
+        if (count($errors) > 0) {
+            $this->showForm($id, $form, $errors, $usesCount); // show the form again with the errors and the typed values
+            return;
         }
 
-        $args = [
-            'code' => $code,
-            'type_id' => $type->getId(),
-            'value' => $value,
-            'min_order' => $v->get('min_order') === '' ? 0 : round((float) $v->get('min_order'), 3),
-            'starts_at' => $starts,
-            'ends_at' => $ends,
-            'max_uses' => $maxUses,
-            'per_user_limit' => $v->get('per_user_limit') === '' ? null : (int) $v->get('per_user_limit'),
-            'active' => isset($_POST['is_active']) ? 1 : 0,
-        ];
-        if ($coupon) {
-            $stmt = $this->db->prepare('UPDATE coupons SET code = :code, type_id = :type_id, value = :value, min_order = :min_order,
-                starts_at = :starts_at, ends_at = :ends_at, max_uses = :max_uses, per_user_limit = :per_user_limit, is_active = :active
-                WHERE id = :id');
-            $stmt->execute($args + ['id' => $id]);
-            flash('success', 'The coupon ' . $code . ' is saved.');
+        // ---- Save ----
+        $coupon = new CouponModel($form['code'], $type['id'], $value, $minOrder, $form['starts_at'], $form['ends_at'],
+            $maxUses, $perUserLimit, $form['is_active']);
+        if ($id > 0) {
+            $this->updateCoupon($coupon, $id);
+            flash('success', 'The coupon ' . $form['code'] . ' is saved.');
         } else {
-            $stmt = $this->db->prepare('INSERT INTO coupons (code, type_id, value, min_order, starts_at, ends_at, max_uses, per_user_limit, is_active, created_by)
-                VALUES (:code, :type_id, :value, :min_order, :starts_at, :ends_at, :max_uses, :per_user_limit, :active, :created_by)');
-            $stmt->execute($args + ['created_by' => Auth::id()]);
-            flash('success', 'The coupon ' . $code . ' is added.');
+            $coupon->setCreatedBy(Auth::id());
+            $this->addCoupon($coupon);
+            flash('success', 'The coupon ' . $form['code'] . ' is added.');
         }
         $this->redirect(route('admin-coupons'));
     }
 
-    /** Activate or deactivate a coupon (a deactivated coupon is refused at checkout and hidden from the offers). */
-    public function toggle(string $id): void
+    // POST admin-coupon-toggle: activate or deactivate (a deactivated coupon is refused at checkout).
+    public function toggle($id)
     {
         Auth::requireRole('admin');
         Csrf::check();
-        $coupon = $this->find((int) $id) ?? abort(404);
-        $stmt = $this->db->prepare('UPDATE coupons SET is_active = :active WHERE id = :id');
-        $stmt->execute(['active' => $coupon->isActive() ? 0 : 1, 'id' => $coupon->getId()]);
-        flash('success', 'The coupon ' . $coupon->getCode() . ($coupon->isActive() ? ' is deactivated.' : ' is activated.'));
-        $this->redirect(route('admin-coupons'));
-    }
-
-    public function delete(string $id): void
-    {
-        Auth::requireRole('admin');
-        Csrf::check();
-        $coupon = $this->find((int) $id) ?? abort(404);
-        if ($coupon->getUsesCount() > 0) {
-            flash('error', 'The coupon ' . $coupon->getCode() . ' was used ' . $coupon->getUsesCount() . ' time'
-                . ($coupon->getUsesCount() > 1 ? 's' : '') . ', so it cannot be deleted (its uses must stay). Deactivate it instead.');
-            $this->redirect(route('admin-coupons'));
+        $coupon = $this->getCoupon($id);
+        if (!$coupon) {
+            abort(404);
         }
-        $stmt = $this->db->prepare('DELETE FROM coupons WHERE id = :id');
-        $stmt->execute(['id' => $coupon->getId()]);
-        flash('success', 'The coupon ' . $coupon->getCode() . ' is deleted.');
+        if ($coupon['is_active'] == 1) {
+            $this->setActive($id, 0);
+            flash('success', 'The coupon ' . $coupon['code'] . ' is deactivated.');
+        } else {
+            $this->setActive($id, 1);
+            flash('success', 'The coupon ' . $coupon['code'] . ' is activated.');
+        }
         $this->redirect(route('admin-coupons'));
     }
 
-    // =================================================================================================
-
-    /** One coupon with its type and its number of uses. */
-    private function find(int $id): ?CouponModel
+    // POST admin-coupon-delete: a coupon already used cannot be deleted (its uses are the history of the orders).
+    public function delete($id)
     {
-        $stmt = $this->db->prepare('SELECT c.*, t.name AS type_name, t.key_name AS type_key, COUNT(u.id) AS uses_count
-            FROM coupons c
-            JOIN coupon_types t ON t.id = c.type_id
-            LEFT JOIN coupon_uses u ON u.coupon_id = c.id
-            WHERE c.id = :id
-            GROUP BY c.id');
-        $stmt->execute(['id' => $id]);
-        $row = $stmt->fetch();
-        return $row ? CouponModel::fromArray($row) : null;
+        Auth::requireRole('admin');
+        Csrf::check();
+        $coupon = $this->getCoupon($id);
+        if (!$coupon) {
+            abort(404);
+        }
+        if ($coupon['uses_count'] > 0) {
+            flash('error', 'The coupon ' . $coupon['code'] . ' was already used, so it cannot be deleted. Deactivate it instead.');
+        } else {
+            $this->deleteCoupon($id);
+            flash('success', 'The coupon ' . $coupon['code'] . ' is deleted.');
+        }
+        $this->redirect(route('admin-coupons'));
     }
 
-    private function codeTaken(string $code, int $exceptId): bool
+    // A real date written as YYYY-MM-DD (what the date field of the form sends).
+    private function isDate($date)
     {
-        $stmt = $this->db->prepare('SELECT 1 FROM coupons WHERE code = :code AND id <> :id LIMIT 1');
-        $stmt->execute(['code' => $code, 'id' => $exceptId]);
-        return (bool) $stmt->fetchColumn();
+        return strlen($date) == 10 && date('Y-m-d', strtotime($date)) == $date;
     }
 
-    /** A real calendar date written as YYYY-MM-DD (what <input type="date"> sends). */
-    private function isDate(string $value): bool
+    private function showForm($id, $form, $errors, $usesCount)
     {
-        $d = \DateTime::createFromFormat('!Y-m-d', $value);
-        return $d !== false && $d->format('Y-m-d') === $value;
-    }
-
-    private function formState(): array
-    {
-        $errors = $_SESSION['errors'] ?? [];
-        $old = $_SESSION['old'] ?? [];
-        unset($_SESSION['errors'], $_SESSION['old']);
-        return ['errors' => $errors, 'old' => $old];
+        // The variables used by the view, then the view itself
+        $pageTitle = 'Add a coupon';
+        if ($id > 0) {
+            $pageTitle = 'Edit ' . $form['code'];
+        }
+        $title = $pageTitle . ' | SKYDROP Admin';
+        $typeController = new AdminCouponTypeController();
+        $types = $typeController->listTypes();
+        $pageScripts = ['js/coupons.js'];
+        require VIEW_PATH . '/admin/coupon-form.php';
     }
 }

@@ -32,6 +32,25 @@ Password for every account: `Skydrop2026`
 | Customer | customer@skydrop.test |
 | Advertiser | advertiser@skydrop.test |
 
+## Coupon setup for teammates
+
+For a shared deployment, configure the PHP server once. For local installs, each
+teammate needs their own settings in the ignored `config/config.php`. Copy the
+template only on a fresh install. Keep existing database settings when updating.
+Use a password manager to share project credentials privately.
+
+- Enable PHP cURL and set `GEMINI_API_KEY` or the local `gemini_api_key` entry.
+  The environment variable takes priority. Optionally set `GEMINI_MODEL`.
+- For reminders, fill in the local `mail` array or use the template with
+  `SKYDROP_SMTP_HOST`, `SKYDROP_SMTP_PORT`, `SKYDROP_SMTP_ENCRYPTION`,
+  `SKYDROP_SMTP_USER`, `SKYDROP_SMTP_PASS` and `SKYDROP_SMTP_FROM`.
+  Without host and sender settings the app simulates delivery.
+- Make sure the PHP process can read the local file. If using environment
+  variables, configure them for the web server and reminder cron job.
+- In Admin → Coupons → Add a coupon, describe the discount and generate a draft.
+  The description goes to Gemini. Review the fields and click Add the coupon
+  to save. Run `php tests/gemini_coupon.php` for offline validation tests.
+
 ## How it works
 
 ```

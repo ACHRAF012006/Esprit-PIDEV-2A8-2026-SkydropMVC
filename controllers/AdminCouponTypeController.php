@@ -1,142 +1,260 @@
 <?php
+// S1 Achref - Controller: coupon types (back office, admin only).
+// Part 1: the CRUD functions (SQL with PDO, prepare + execute).
+// Part 2: the pages called by the router (config/routes.php): list, form, save, delete.
 
-/**
- * S1 - Administrator: coupon types (what a coupon does). List with the number of coupons of each type (LEFT JOIN on
- * coupons), add, edit, delete. Auth::requireRole('admin') is the first line of every action; every query is a
- * prepared statement. Rules: one type per kind; the kind decides whether coupons need a value; a type still used by
- * a coupon cannot be deleted (deactivate it instead).
- */
-final class AdminCouponTypeController extends Controller
+class AdminCouponTypeController extends Controller
 {
-    protected string $layout = 'admin';
-    private \PDO $db;
+    // ============ Part 1: CRUD ============
 
-    public function __construct()
+    // Read: every type, with the number of coupons that use it (LEFT JOIN keeps the types without coupons).
+    public function listTypes()
     {
-        $this->db = \Database::getConnexion();
+        $sql = 'SELECT t.*, COUNT(c.id) AS coupon_count
+                FROM coupon_types t
+                LEFT JOIN coupons c ON c.type_id = t.id
+                GROUP BY t.id
+                ORDER BY t.name';
+        $db = Database::getConnexion();
+        try {
+            $query = $db->prepare($sql);
+            $query->execute();
+            return $query->fetchAll();
+        } catch (Exception $e) {
+            die('Error: ' . $e->getMessage());
+        }
     }
 
-    public function index(): void
+    // Read: one type, or false if it does not exist.
+    public function getType($id)
     {
-        Auth::requireRole('admin');
-        $stmt = $this->db->prepare('SELECT t.*, COUNT(c.id) AS coupon_count
-            FROM coupon_types t LEFT JOIN coupons c ON c.type_id = t.id
-            GROUP BY t.id ORDER BY t.name');
-        $stmt->execute();
-        $this->render('admin/coupon-types', [
-            'title' => 'Coupon types | SKYDROP Admin',
-            'types' => array_map([CouponTypeModel::class, 'fromArray'], $stmt->fetchAll()),
-            'kinds' => CouponTypeModel::KINDS,
-        ]);
+        $sql = 'SELECT * FROM coupon_types WHERE id = :id';
+        $db = Database::getConnexion();
+        try {
+            $query = $db->prepare($sql);
+            $query->execute(['id' => $id]);
+            return $query->fetch();
+        } catch (Exception $e) {
+            die('Error: ' . $e->getMessage());
+        }
     }
 
-    /** Add (no id) or edit (?id=) a coupon type. */
-    public function form(): void
+    // Create
+    public function addType($type)
     {
-        Auth::requireRole('admin');
-        $type = isset($_GET['id']) ? ($this->find((int) $_GET['id']) ?? abort(404)) : null;
-        $this->render('admin/coupon-type-form', [
-            'title' => ($type ? 'Edit ' . $type->getName() : 'Add a coupon type') . ' | SKYDROP Admin',
-            'type' => $type,
-            'kinds' => CouponTypeModel::KINDS,
-            'freeKinds' => $this->freeKinds(),
-        ] + $this->formState());
+        $sql = 'INSERT INTO coupon_types (key_name, name, description, needs_value, is_active)
+                VALUES (:key_name, :name, :description, :needs_value, :is_active)';
+        $db = Database::getConnexion();
+        try {
+            $query = $db->prepare($sql);
+            $query->execute([
+                'key_name' => $type->getKeyName(),
+                'name' => $type->getName(),
+                'description' => $type->getDescription(),
+                'needs_value' => $type->getNeedsValue(),
+                'is_active' => $type->getIsActive(),
+            ]);
+        } catch (Exception $e) {
+            die('Error: ' . $e->getMessage());
+        }
     }
 
-    public function save(): void
+    // Update (the kind never changes: the coupons of this type rely on it)
+    public function updateType($type, $id)
     {
-        Auth::requireRole('admin');
-        Csrf::check();
-        $id = (int) ($_POST['id'] ?? 0);
-        $type = $id > 0 ? ($this->find($id) ?? abort(404)) : null;
+        $sql = 'UPDATE coupon_types SET name = :name, description = :description, is_active = :is_active WHERE id = :id';
+        $db = Database::getConnexion();
+        try {
+            $query = $db->prepare($sql);
+            $query->execute([
+                'id' => $id,
+                'name' => $type->getName(),
+                'description' => $type->getDescription(),
+                'is_active' => $type->getIsActive(),
+            ]);
+        } catch (Exception $e) {
+            die('Error: ' . $e->getMessage());
+        }
+    }
 
-        $v = (new Validator($_POST))
-            ->required('name')->minLen('name', 3)->maxLen('name', 60)
-            ->maxLen('description', 255);
-        if (!$type) {
-            $v->required('key_name')->in('key_name', array_keys(CouponTypeModel::KINDS));
+    // Delete
+    public function deleteType($id)
+    {
+        $sql = 'DELETE FROM coupon_types WHERE id = :id';
+        $db = Database::getConnexion();
+        try {
+            $query = $db->prepare($sql);
+            $query->execute(['id' => $id]);
+        } catch (Exception $e) {
+            die('Error: ' . $e->getMessage());
         }
-        $errors = $v->errors();
-        // The kind never changes after creation (coupons already rely on it). One type per kind.
-        $key = $type ? $type->getKeyName() : $v->get('key_name');
-        if (!$type && !isset($errors['key_name']) && !in_array($key, $this->freeKinds(), true)) {
-            $errors['key_name'] = 'A coupon type of this kind already exists.';
-        }
-        if ($errors) {
-            $_SESSION['errors'] = $errors;
-            $_SESSION['old'] = array_intersect_key($_POST, array_flip(['key_name', 'name', 'description', 'is_active']));
-            $this->redirect($type ? route('admin-coupon-type-form', ['id' => $id]) : route('admin-coupon-type-form'));
-        }
+    }
 
-        $args = [
-            'name' => $v->get('name'),
-            'description' => $v->get('description'),
-            'active' => isset($_POST['is_active']) ? 1 : 0,
+    // How many coupons use this type (a type in use cannot be deleted).
+    public function countCoupons($id)
+    {
+        $sql = 'SELECT COUNT(*) FROM coupons WHERE type_id = :id';
+        $db = Database::getConnexion();
+        try {
+            $query = $db->prepare($sql);
+            $query->execute(['id' => $id]);
+            return (int) $query->fetchColumn();
+        } catch (Exception $e) {
+            die('Error: ' . $e->getMessage());
+        }
+    }
+
+    // The 3 kinds of coupon the code understands, with their label.
+    public function kinds()
+    {
+        return [
+            'percent' => 'Percentage off',
+            'fixed' => 'Fixed amount off',
+            'free_delivery' => 'Free delivery',
         ];
-        if ($type) {
-            $stmt = $this->db->prepare('UPDATE coupon_types SET name = :name, description = :description, is_active = :active WHERE id = :id');
-            $stmt->execute($args + ['id' => $id]);
-            flash('success', 'The coupon type ' . $args['name'] . ' is saved.');
-        } else {
-            // needs_value comes from the kind, never from the form: free delivery has no value.
-            $stmt = $this->db->prepare('INSERT INTO coupon_types (key_name, name, description, needs_value, is_active)
-                VALUES (:key_name, :name, :description, :needs_value, :active)');
-            $stmt->execute($args + ['key_name' => $key, 'needs_value' => $key === 'free_delivery' ? 0 : 1]);
-            flash('success', 'The coupon type ' . $args['name'] . ' is added.');
-        }
-        $this->redirect(route('admin-coupon-types'));
     }
 
-    public function delete(string $id): void
+    // The kinds that have no type yet (there is one type per kind).
+    public function freeKinds()
+    {
+        $free = [];
+        $types = $this->listTypes();
+        foreach ($this->kinds() as $key => $label) {
+            $used = false;
+            foreach ($types as $t) {
+                if ($t['key_name'] == $key) {
+                    $used = true;
+                }
+            }
+            if (!$used) {
+                $free[$key] = $label;
+            }
+        }
+        return $free;
+    }
+
+    // ============ Part 2: pages ============
+
+    // GET admin-coupon-types: the list.
+    public function index()
+    {
+        Auth::requireRole('admin');
+        // The variables used by the view, then the view itself
+        $title = 'Coupon types | SKYDROP Admin';
+        $types = $this->listTypes();
+        $kinds = $this->kinds();
+        $canAdd = count($this->freeKinds()) > 0;
+        require VIEW_PATH . '/admin/coupon-types.php';
+    }
+
+    // GET admin-coupon-type-form: empty form (add) or filled form (?id=5, edit).
+    public function form()
+    {
+        Auth::requireRole('admin');
+        $id = 0;
+        $form = ['key_name' => '', 'name' => '', 'description' => '', 'is_active' => 1];
+        if (isset($_GET['id'])) {
+            $id = (int) $_GET['id'];
+            $form = $this->getType($id);
+            if (!$form) {
+                abort(404);
+            }
+        }
+        $this->showForm($id, $form, []);
+    }
+
+    // POST admin-coupon-type-form: check the form, then add or update.
+    public function save()
     {
         Auth::requireRole('admin');
         Csrf::check();
-        $type = $this->find((int) $id) ?? abort(404);
-        $stmt = $this->db->prepare('SELECT COUNT(*) FROM coupons WHERE type_id = :id');
-        $stmt->execute(['id' => $type->getId()]);
-        $used = (int) $stmt->fetchColumn();
-        if ($used > 0) {
-            flash('error', 'The type ' . $type->getName() . ' is used by ' . $used . ' coupon' . ($used > 1 ? 's' : '')
-                . ', so it cannot be deleted. Deactivate it instead.');
-            $this->redirect(route('admin-coupon-types'));
+
+        $id = (int) $_POST['id'];
+        $form = [
+            'key_name' => isset($_POST['key_name']) ? $_POST['key_name'] : '',
+            'name' => trim($_POST['name']),
+            'description' => trim($_POST['description']),
+            'is_active' => isset($_POST['is_active']) ? 1 : 0,
+        ];
+        if ($id > 0) {
+            $old = $this->getType($id);
+            if (!$old) {
+                abort(404);
+            }
+            $form['key_name'] = $old['key_name']; // the kind is never read from the form when editing
         }
-        $stmt = $this->db->prepare('DELETE FROM coupon_types WHERE id = :id');
-        $stmt->execute(['id' => $type->getId()]);
-        flash('success', 'The coupon type ' . $type->getName() . ' is deleted.');
+
+        // Validation (the same messages as the JavaScript checks of the form)
+        $errors = [];
+        if ($id == 0) {
+            $free = $this->freeKinds();
+            if ($form['key_name'] == '') {
+                $errors['key_name'] = 'This field is required.';
+            } elseif (!isset($free[$form['key_name']])) {
+                $errors['key_name'] = 'A coupon type of this kind already exists.';
+            }
+        }
+        if ($form['name'] == '') {
+            $errors['name'] = 'This field is required.';
+        } elseif (strlen($form['name']) < 3) {
+            $errors['name'] = 'At least 3 characters.';
+        } elseif (strlen($form['name']) > 60) {
+            $errors['name'] = 'At most 60 characters.';
+        }
+        if (strlen($form['description']) > 255) {
+            $errors['description'] = 'At most 255 characters.';
+        }
+
+        if (count($errors) > 0) {
+            $this->showForm($id, $form, $errors); // show the form again with the errors and the typed values
+            return;
+        }
+
+        // Free delivery coupons have no value, the other kinds need one.
+        $needsValue = 1;
+        if ($form['key_name'] == 'free_delivery') {
+            $needsValue = 0;
+        }
+        $type = new CouponTypeModel($form['key_name'], $form['name'], $form['description'], $needsValue, $form['is_active']);
+
+        if ($id > 0) {
+            $this->updateType($type, $id);
+            flash('success', 'The coupon type ' . $form['name'] . ' is saved.');
+        } else {
+            $this->addType($type);
+            flash('success', 'The coupon type ' . $form['name'] . ' is added.');
+        }
         $this->redirect(route('admin-coupon-types'));
     }
 
-    // =================================================================================================
-
-    /** Every type, for the select of the coupon form (active ones first). */
-    public function all(): array
+    // POST admin-coupon-type-delete
+    public function delete($id)
     {
-        $stmt = $this->db->prepare('SELECT * FROM coupon_types ORDER BY is_active DESC, name');
-        $stmt->execute();
-        return array_map([CouponTypeModel::class, 'fromArray'], $stmt->fetchAll());
+        Auth::requireRole('admin');
+        Csrf::check();
+        $type = $this->getType($id);
+        if (!$type) {
+            abort(404);
+        }
+        if ($this->countCoupons($id) > 0) {
+            flash('error', 'The type ' . $type['name'] . ' is used by coupons, so it cannot be deleted. Deactivate it instead.');
+        } else {
+            $this->deleteType($id);
+            flash('success', 'The coupon type ' . $type['name'] . ' is deleted.');
+        }
+        $this->redirect(route('admin-coupon-types'));
     }
 
-    public function find(int $id): ?CouponTypeModel
+    private function showForm($id, $form, $errors)
     {
-        $stmt = $this->db->prepare('SELECT * FROM coupon_types WHERE id = :id');
-        $stmt->execute(['id' => $id]);
-        $row = $stmt->fetch();
-        return $row ? CouponTypeModel::fromArray($row) : null;
-    }
-
-    /** The kinds that have no type yet (a new type can only use one of them). */
-    private function freeKinds(): array
-    {
-        $stmt = $this->db->prepare('SELECT key_name FROM coupon_types');
-        $stmt->execute();
-        return array_values(array_diff(array_keys(CouponTypeModel::KINDS), $stmt->fetchAll(\PDO::FETCH_COLUMN)));
-    }
-
-    private function formState(): array
-    {
-        $errors = $_SESSION['errors'] ?? [];
-        $old = $_SESSION['old'] ?? [];
-        unset($_SESSION['errors'], $_SESSION['old']);
-        return ['errors' => $errors, 'old' => $old];
+        // The variables used by the view, then the view itself
+        $pageTitle = 'Add a coupon type';
+        if ($id > 0) {
+            $pageTitle = 'Edit ' . $form['name'];
+        }
+        $title = $pageTitle . ' | SKYDROP Admin';
+        $kinds = $this->kinds();
+        $freeKinds = $this->freeKinds();
+        require VIEW_PATH . '/admin/coupon-type-form.php';
     }
 }

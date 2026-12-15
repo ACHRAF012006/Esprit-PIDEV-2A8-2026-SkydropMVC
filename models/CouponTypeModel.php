@@ -1,56 +1,36 @@
 <?php
+// S1 Achref - Model: one coupon type (one row of the table coupon_types).
+// Only the data: private attributes, a constructor, getters and setters. No SQL here.
 
-/**
- * S1 - One coupon type (one row of coupon_types): what a coupon does. Private attributes, getters / setters and
- * fromArray(). No SQL and no business logic here: they are in the controllers.
- */
-final class CouponTypeModel
+class CouponTypeModel
 {
-    /** The kinds the code understands (coupon_types.key_name) with their labels. */
-    public const KINDS = [
-        'percent'       => 'Percentage off',
-        'fixed'         => 'Fixed amount off',
-        'free_delivery' => 'Free delivery',
-    ];
+    private $id;
+    private $keyName;     // percent, fixed or free_delivery
+    private $name;
+    private $description;
+    private $needsValue;  // 1 = the coupons of this type need a value, 0 = no value (free delivery)
+    private $isActive;
 
-    private int $id = 0;
-    private string $keyName = 'percent';
-    private string $name = '';
-    private string $description = '';
-    private bool $needsValue = true;
-    private bool $isActive = true;
-    private string $createdAt = '';
-    private int $couponCount = 0; // filled by the list's JOIN on coupons
-
-    public function getId(): int { return $this->id; }
-    public function getKeyName(): string { return $this->keyName; }
-    public function getName(): string { return $this->name; }
-    public function getDescription(): string { return $this->description; }
-    public function needsValue(): bool { return $this->needsValue; }
-    public function isActive(): bool { return $this->isActive; }
-    public function getCreatedAt(): string { return $this->createdAt; }
-    public function getCouponCount(): int { return $this->couponCount; }
-
-    public function setId(int $id): void { $this->id = $id; }
-    public function setKeyName(string $keyName): void { $this->keyName = $keyName; }
-    public function setName(string $name): void { $this->name = $name; }
-    public function setDescription(string $description): void { $this->description = $description; }
-    public function setNeedsValue(bool $needsValue): void { $this->needsValue = $needsValue; }
-    public function setIsActive(bool $isActive): void { $this->isActive = $isActive; }
-    public function setCreatedAt(string $createdAt): void { $this->createdAt = $createdAt; }
-    public function setCouponCount(int $couponCount): void { $this->couponCount = $couponCount; }
-
-    public static function fromArray(array $row): self
+    public function __construct($keyName, $name, $description, $needsValue, $isActive)
     {
-        $type = new self();
-        $type->setId((int) ($row['id'] ?? 0));
-        $type->setKeyName((string) ($row['key_name'] ?? 'percent'));
-        $type->setName((string) ($row['name'] ?? ''));
-        $type->setDescription((string) ($row['description'] ?? ''));
-        $type->setNeedsValue((bool) ($row['needs_value'] ?? true));
-        $type->setIsActive((bool) ($row['is_active'] ?? true));
-        $type->setCreatedAt((string) ($row['created_at'] ?? ''));
-        $type->setCouponCount((int) ($row['coupon_count'] ?? 0));
-        return $type;
+        $this->keyName = $keyName;
+        $this->name = $name;
+        $this->description = $description;
+        $this->needsValue = $needsValue;
+        $this->isActive = $isActive;
     }
+
+    public function getId() { return $this->id; }
+    public function getKeyName() { return $this->keyName; }
+    public function getName() { return $this->name; }
+    public function getDescription() { return $this->description; }
+    public function getNeedsValue() { return $this->needsValue; }
+    public function getIsActive() { return $this->isActive; }
+
+    public function setId($id) { $this->id = $id; }
+    public function setKeyName($keyName) { $this->keyName = $keyName; }
+    public function setName($name) { $this->name = $name; }
+    public function setDescription($description) { $this->description = $description; }
+    public function setNeedsValue($needsValue) { $this->needsValue = $needsValue; }
+    public function setIsActive($isActive) { $this->isActive = $isActive; }
 }

@@ -327,6 +327,24 @@ CREATE TABLE IF NOT EXISTS coupon_uses (
     CONSTRAINT fk_coupon_uses_user FOREIGN KEY (user_id) REFERENCES users (id) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
+-- coupon_reminders: one email per coupon and customer, sent during the last 7 days of the coupon
+-- (AdminCouponReminderController::sendDue). The unique key stops a second email; a failed one is tried again.
+CREATE TABLE IF NOT EXISTS coupon_reminders (
+    id        INT UNSIGNED NOT NULL AUTO_INCREMENT,
+    coupon_id INT UNSIGNED NOT NULL,
+    user_id   INT UNSIGNED NOT NULL,
+    email     VARCHAR(150) NOT NULL,
+    subject   VARCHAR(150) NOT NULL,
+    message   TEXT         NOT NULL,
+    status    ENUM('sent','simulated','failed') NOT NULL,
+    error     VARCHAR(255) NOT NULL DEFAULT '',
+    sent_at   DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    PRIMARY KEY (id),
+    UNIQUE KEY uq_coupon_reminders_coupon_user (coupon_id, user_id),
+    CONSTRAINT fk_coupon_reminders_coupon FOREIGN KEY (coupon_id) REFERENCES coupons (id) ON DELETE CASCADE,
+    CONSTRAINT fk_coupon_reminders_user FOREIGN KEY (user_id) REFERENCES users (id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
 -- Cart and orders (S4 Zamel): one order = one customer and one shop; its lines are in order_items (the cart itself
 -- lives in the session, no table). The name and price of each product are copied into order_items when the order is
 -- placed, so an old order keeps showing what was really bought even if the product changes later.
@@ -602,7 +620,7 @@ INSERT IGNORE INTO user_activity (id, actor_id, target_id, action, details, crea
 (3, 1, 6, 'deactivated',    'Deactivated Customer (@blocked)',                '2026-11-09 10:15:00'),
 (4, 1, 3, 'password_reset', 'Temporary password, changed at the next login', '2026-11-12 16:40:00');
 
--- Coupons and coupon types (S1 Achref): the 3 types, 4 coupons (one expired), one use by the demo customer.
+-- Coupons and coupon types (S1 Achref): the 3 types, 5 coupons (one expired, one ending in 6 days), one use by the demo customer.
 INSERT IGNORE INTO coupon_types (id, key_name, name, description, needs_value, is_active) VALUES
 (1, 'percent',       'Percentage off',   'Takes a percentage off the order subtotal.',        1, 1),
 (2, 'fixed',         'Fixed amount off', 'Takes a fixed amount in TND off the order subtotal.', 1, 1),
@@ -613,6 +631,9 @@ INSERT IGNORE INTO coupons (id, code, type_id, value, min_order, starts_at, ends
 (2, 'SAVE5',     2,  5.000, 15.000, '2026-11-01', '2027-03-31', 200,  2,    1, 1),
 (3, 'FREESHIP',  3,   NULL,  0.000, '2026-11-15', '2027-01-31', 100,  1,    1, 1),
 (4, 'SUMMER25',  1, 25.000, 30.000, '2026-07-01', '2026-09-30', 50,   1,    1, 1);
+-- ENDSOON15 ends 6 days after the install, for the demo of the email reminders (7 days before the end).
+INSERT IGNORE INTO coupons (id, code, type_id, value, min_order, starts_at, ends_at, max_uses, per_user_limit, is_active, created_by) VALUES
+(5, 'ENDSOON15', 1, 15.000, 10.000, DATE_SUB(CURDATE(), INTERVAL 7 DAY), DATE_ADD(CURDATE(), INTERVAL 6 DAY), NULL, 1, 1, 1);
 
 INSERT IGNORE INTO coupon_uses (id, coupon_id, user_id, order_id, discount, used_at) VALUES
 (1, 4, 3, NULL, 9.250, '2026-08-14 18:20:00');

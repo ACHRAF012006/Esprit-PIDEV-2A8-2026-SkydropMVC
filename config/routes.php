@@ -195,13 +195,16 @@ return [
             ['POST', '/admin/coupon-types/{id}/delete', [AdminCouponTypeController::class, 'delete'], 'admin-coupon-type-delete'],
             ['GET', '/admin/coupons', [AdminCouponController::class, 'index'], 'admin-coupons'],
             ['GET', '/admin/coupons/form', [AdminCouponController::class, 'form'], 'admin-coupon-form'],
+            ['POST', '/admin/coupons/draft', [AdminCouponController::class, 'draft'], 'admin-coupon-draft'],
             ['POST', '/admin/coupons/form', [AdminCouponController::class, 'save'], 'admin-coupon-form'],
             ['POST', '/admin/coupons/{id}/toggle', [AdminCouponController::class, 'toggle'], 'admin-coupon-toggle'],
             ['POST', '/admin/coupons/{id}/delete', [AdminCouponController::class, 'delete'], 'admin-coupon-delete'],
+            ['GET', '/admin/coupon-reminders', [AdminCouponReminderController::class, 'index'], 'admin-coupon-reminders'],
+            ['POST', '/admin/coupon-reminders/send', [AdminCouponReminderController::class, 'send'], 'admin-coupon-reminders-send'],
         ],
         'menu' => [
             'front' => [['offers', 'Offers']],
-            'admin' => [['admin-coupons', 'Coupons', 'bi-ticket-perforated'], ['admin-coupon-types', 'Coupon types', 'bi-tags']],
+            'admin' => [['admin-coupons', 'Coupons', 'bi-ticket-perforated'], ['admin-coupon-types', 'Coupon types', 'bi-tags'], ['admin-coupon-reminders', 'Email reminders', 'bi-envelope']],
         ],
         'slots' => [
             'profile' => ['front/profile-coupons'],

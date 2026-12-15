@@ -48,3 +48,47 @@
         select.addEventListener('change', function () { update(select); });
     });
 }());
+
+document.addEventListener('DOMContentLoaded', function () {
+    const generator = document.getElementById('coupon-draft');
+    if (!generator) return;
+    const form = document.querySelector('[data-coupon-type]').form;
+    const status = generator.querySelector('[role="status"]');
+    const download = generator.querySelector('a');
+    const button = generator.querySelector('button');
+
+    generator.addEventListener('submit', async function (event) {
+        event.preventDefault();
+        if (button.disabled) return;
+        const body = new FormData(generator);
+        button.disabled = true;
+        form.inert = true;
+        download.hidden = true;
+        status.textContent = 'Generating coupon…';
+        try {
+            const response = await fetch(generator.action, {method: 'POST', body});
+            const draft = await response.json();
+            if (!response.ok) {
+                status.textContent = draft.error || 'Generation failed. Try again.';
+                return;
+            }
+            const select = form.elements.type_id;
+            if (!Array.from(select.options).some(option => option.value === String(draft.type_id))) {
+                status.textContent = 'Coupon types changed. Reload the page.';
+                return;
+            }
+            for (const key of ['type_id', 'code', 'value', 'min_order', 'starts_at', 'ends_at', 'max_uses', 'per_user_limit']) {
+                form.elements[key].value = draft[key] ?? '';
+            }
+            select.dispatchEvent(new Event('change', {bubbles: true}));
+            download.href = 'data:application/json;charset=utf-8,' + encodeURIComponent(JSON.stringify(draft, null, 2));
+            download.hidden = false;
+            status.textContent = 'Review the terms below, then click Add the coupon to save.';
+        } catch {
+            status.textContent = 'Could not load a draft. Refresh the page or enter the coupon manually.';
+        } finally {
+            button.disabled = false;
+            form.inert = false;
+        }
+    });
+});
