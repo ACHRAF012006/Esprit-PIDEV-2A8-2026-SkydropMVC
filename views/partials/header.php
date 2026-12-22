@@ -61,7 +61,7 @@ $office = $office ?? 'owner';
 
       <!-- Mobile Logo -->
       <a href="<?= e(route($office === 'admin' ? 'admin-dashboard' : 'dashboard')) ?>" class="xl:hidden">
-        <span class="text-lg font-semibold text-gray-800 dark:text-white/90">SKYDROP</span>
+        <span class="skydrop-brand" role="img" aria-label="SKYDROP"></span>
       </a>
 
       <!-- Mobile Application Menu Toggle Button -->

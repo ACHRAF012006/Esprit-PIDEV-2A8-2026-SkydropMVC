@@ -8,11 +8,11 @@
  */
 $banner = (new AdController())->homeBanner();
 ?>
-<div class="mt-3 text-start" aria-label="Sponsored">
+<div class="mt-5 text-start" aria-label="Sponsored">
     <form method="post" action="<?= e(route('ad-area')) ?>" class="d-flex flex-wrap align-items-center gap-2 small" novalidate data-validate>
         <?= csrf_field() ?>
         <input type="hidden" name="back" value="home">
-        <label class="ds-muted" for="adArea"><?= $banner['area'] === '' ? 'Where do you live? See the offers near you:' : 'You live in' ?></label>
+        <label class="ds-muted" for="adArea"><?= $banner['area'] === '' ? 'Find offers near you' : 'Offers in' ?></label>
         <select class="form-select form-select-sm w-auto" id="adArea" name="area" data-required>
             <option value="">Choose your governorate</option>
             <?php foreach ($banner['governorates'] as $name) : ?>
@@ -24,7 +24,7 @@ $banner = (new AdController())->homeBanner();
     <?php if ($banner['ads']) : ?>
         <div class="row g-3 mt-1">
             <?php foreach ($banner['ads'] as $ad) : ?>
-                <div class="col-md-6 col-lg-4">
+                <div class="col-md">
                     <div class="ds-card h-100">
                         <?php if ($ad->getImage() !== null) : ?>
                             <div class="ratio ratio-4x3">

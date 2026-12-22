@@ -19,10 +19,8 @@ $activeKey = $activeMenu ?? $currentPage;
     <!-- Navbar Start -->
     <nav class="navbar navbar-expand-lg navbar-dark ds-navbar sticky-top" aria-label="Main" style="view-transition-name: ds-navbar;">
         <div class="container">
-            <a href="<?= e(route('home')) ?>" class="navbar-brand" style = "display:flex;">
-            <img src="/uploads/logo/logo-mark.png" alt="Girl in a jacket" width="500" height="600">
-
-                <span class="fs-4 fw-semibold text-white">SKYDROP</span>
+            <a href="<?= e(route('home')) ?>" class="navbar-brand d-flex align-items-center gap-2">
+                <span class="skydrop-brand" role="img" aria-label="SKYDROP"></span>
             </a>
             <button type="button" class="navbar-toggler" data-bs-toggle="collapse" data-bs-target="#navbarCollapse"
                     aria-controls="navbarCollapse" aria-expanded="false" aria-label="Open the menu">

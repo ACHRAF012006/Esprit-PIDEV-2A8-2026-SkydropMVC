@@ -1,33 +1,29 @@
-<?php
-/**
- * S1 - Home page. Only the page content: the layout adds head, navbar, footer and scripts.
- * The blocks under the hero come from the modules (slot "home" in their module.php), in module order.
- */
-$blocks = slot('home');
-?>
-    <section class="ds-hero">
-        <div class="container">
-            <h1>Local shops, in stock right now</h1>
-            <p>Find a product in a shop of your district, then pick it up or have it delivered.</p>
-            <?php if (has_route('search')) : ?>
-                <form class="ds-search" method="get" action="<?= e(route('search')) ?>" role="search">
-                    <input type="hidden" name="page" value="search">
-                    <label class="visually-hidden" for="homeSearch">Search a product</label>
-                    <input class="form-control" type="search" id="homeSearch" name="q" placeholder="Search a product, for example milk" data-search-shortcut>
-                    <button class="btn btn-primary" type="submit">Search</button>
-                </form>
-            <?php endif; ?>
-            <?= slot('home-top') ?>
-        </div>
-    </section>
-
-    <div class="container ds-main pt-0">
-        <?php if (trim($blocks) !== '') : ?>
-            <?= $blocks ?>
-        <?php else : ?>
-            <div class="ds-empty">
-                <h2 class="h5">The shops are on their way</h2>
-                <p class="ds-muted mb-0">Shops, products and offers appear here as soon as their modules are added.</p>
-            </div>
+<section class="market-hero" aria-labelledby="market-title">
+    <div class="container">
+        <h1 id="market-title">Shop local.<br><span>Get it delivered.</span></h1>
+        <p>Find products in stock at nearby shops. Choose pickup or delivery.</p>
+        <?php if (has_route('search')) : ?>
+            <form class="market-search" method="get" action="<?= e(route('search')) ?>" role="search">
+                <input type="hidden" name="page" value="search">
+                <i class="bi bi-search" aria-hidden="true"></i>
+                <label class="visually-hidden" for="homeSearch">Search for products</label>
+                <input type="search" id="homeSearch" name="q" placeholder="Search for products" data-search-shortcut>
+                <button type="submit">Search</button>
+            </form>
         <?php endif; ?>
     </div>
+</section>
+<div class="container home-content">
+    <?php if ($categories) : ?>
+        <nav class="market-categories" aria-label="Shop by category">
+            <?php foreach ($categories as $category) : ?>
+                <a href="<?= e(route('search', ['category' => $category->getId()])) ?>">
+                    <i class="bi <?= e(ProductController::icon($category->getName())) ?>" aria-hidden="true"></i>
+                    <?= e($category->getName()) ?>
+                </a>
+            <?php endforeach; ?>
+        </nav>
+    <?php endif; ?>
+    <?= slot('home') ?>
+    <?= slot('home-top') ?>
+</div>

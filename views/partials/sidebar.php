@@ -45,9 +45,9 @@ if (!has_route($homeKey)) {
     <a href="<?= e(route($homeKey)) ?>">
       <span class="sr-only">SKYDROP back office</span>
       <span class="logo" :class="sidebarToggle ? 'xl:hidden' : ''">
-        <span class="text-xl font-semibold text-white">SKYDROP</span>
+        <span class="skydrop-brand" aria-hidden="true"></span>
       </span>
-      <span class="logo-icon text-xl font-semibold text-white" :class="sidebarToggle ? 'xl:block hidden' : 'hidden'">S</span>
+      <span class="logo-icon text-xl font-semibold text-white" :class="sidebarToggle ? 'xl:block hidden' : 'hidden'"><span class="skydrop-brand skydrop-symbol" aria-hidden="true"></span></span>
     </a>
   </div>
   <!-- SIDEBAR HEADER -->

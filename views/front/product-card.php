@@ -9,6 +9,9 @@
 $productUrl = route('product', ['id' => $product->getId()]);
 $stock = $product->getStock();
 $photo = $product->getMainImageUrl();
+if (!$photo && !empty($demoPhoto)) {
+    $photo = asset("img/home/$demoPhoto.webp");
+}
 ?>
 <div class="<?= e($cardCol ?? 'col-6 col-md-4') ?>">
     <article class="pr-card">

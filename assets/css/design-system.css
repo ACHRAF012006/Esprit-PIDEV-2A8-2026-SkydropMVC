@@ -196,7 +196,37 @@ html { scrollbar-color: var(--ds-border-strong) transparent; }
     border-bottom: 1px solid #0b3157;
 }
 .ds-navbar .navbar-brand { padding: 10px 0; margin-right: var(--ds-space-3); }
-.ds-navbar .navbar-brand img { height: 40px; width: auto; display: block; }
+/* Display the supplied emblem and wordmark side by side in compact headers. */
+.skydrop-brand {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    vertical-align: middle;
+    background: #03213d;
+    border-radius: 8px;
+    padding: 3px 6px;
+}
+.skydrop-brand::before, .skydrop-brand::after {
+    content: "";
+    background: url("../img/skydrop.png") no-repeat;
+}
+.skydrop-brand::before {
+    width: 44px;
+    height: 46px;
+    background-size: 110px auto;
+    background-position: -33px -7px;
+}
+.skydrop-brand::after {
+    width: 125px;
+    height: 26px;
+    background-size: 190px auto;
+    background-position: -34px -94px;
+}
+.skydrop-symbol::after { display: none; }
+.skydrop-symbol { padding: 0; }
+@media (max-width: 575px) {
+    .skydrop-brand { zoom: .8; }
+}
 .ds-navbar .navbar-nav .nav-link {
     display: flex;
     align-items: center;
