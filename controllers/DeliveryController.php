@@ -15,6 +15,7 @@ final class DeliveryController extends Controller
     public const SHOP_LNG = 10.181500;
 
     /** The parcel weight in grams: allowed range and the value shown first. */
+    public const DRONE_WIND_LIMIT = 30;
     public const WEIGHT_MIN = 1;
     public const WEIGHT_MAX = 100000;
     public const WEIGHT_DEFAULT = 1000;
@@ -52,11 +53,13 @@ final class DeliveryController extends Controller
             $errors['weight'] = 'Number out of range (' . self::WEIGHT_MIN . ' to ' . self::WEIGHT_MAX . ').';
         }
 
+        $weather = null;
         $distance = null;
         $rows = [];
         if ($address !== null && !$errors) {
             $distance = round($this->distanceKm(self::SHOP_LAT, self::SHOP_LNG, $address->getLat(), $address->getLng()), 2);
-            $rows = $this->compare($distance, $weight);
+            $weather = $this->weather($address->getLat(), $address->getLng());
+            $rows = $this->compare($distance, $weight, $weather);
         }
 
         $this->render('front/delivery-options', [
@@ -67,6 +70,7 @@ final class DeliveryController extends Controller
             'weight' => $input['weight'],
             'errors' => $errors,
             'distance' => $distance,
+            'weather' => $weather,
             'rows' => $rows,
             'shopName' => self::SHOP_NAME,
         ]);
@@ -102,19 +106,56 @@ final class DeliveryController extends Controller
     // HELPERS
     // =================================================================================================
 
+    // Météo approximative du quartier, conservée 10 minutes par session.
+    private function weather(float $lat, float $lng): ?array
+    {
+        if (!function_exists('curl_init')) {
+            return null;
+        }
+
+        $location = 'latitude=' . round($lat, 2) . '&longitude=' . round($lng, 2);
+        $cache = $_SESSION['delivery_weather'][$location] ?? null;
+        if ($cache && $cache['expires'] > time()) {
+            return $cache['data'];
+        }
+
+        $url = 'https://api.open-meteo.com/v1/forecast?' . $location . '&current=precipitation,wind_speed_10m';
+        $curl = curl_init($url);
+        curl_setopt($curl, CURLOPT_RETURNTRANSFER, true);
+        curl_setopt($curl, CURLOPT_TIMEOUT, 3);
+        if (defined('CURLSSLOPT_NATIVE_CA')) {
+            curl_setopt($curl, CURLOPT_SSL_OPTIONS, CURLSSLOPT_NATIVE_CA);
+        }
+
+        $data = json_decode((string) curl_exec($curl), true)['current'] ?? null;
+        if (!is_numeric($data['precipitation'] ?? null) || !is_numeric($data['wind_speed_10m'] ?? null)) {
+            return null;
+        }
+
+        $_SESSION['delivery_weather'][$location] = ['data' => $data, 'expires' => time() + 600];
+        return $data;
+    }
+
     /**
      * Every active type for the page: the ones quote() accepts with their fee, the others with the reason.
      * @return array [['name' => .., 'kind' => .., 'ok' => bool, 'text' => fee or reason], ...], the types that can serve first
      */
-    private function compare(float $distance, int $weight): array
+    private function compare(float $distance, int $weight, ?array $weather = null): array
     {
         $rows = [];
         foreach ($this->quote($distance, $weight) as $q) { // already sorted: the cheapest first
             $rows[$q['type_id']] = ['ok' => true, 'text' => $this->price($q['fee'])];
         }
+        // Règle du simulateur uniquement. Les tarifs ne changent pas.
+        $blockDrone = $weather && ($weather['precipitation'] > 0 || $weather['wind_speed_10m'] >= self::DRONE_WIND_LIMIT);
         $refused = [];
         foreach ((new AdminDeliveryTypeController())->all(true) as $type) {
-            if (isset($rows[$type->getId()])) {
+            $id = $type->getId();
+            if (isset($rows[$id]) && $type->getKind() === 'drone' && $blockDrone) {
+                unset($rows[$id]);
+                $reason = $weather['precipitation'] > 0 ? 'Drone unavailable: precipitation.' : 'Drone unavailable: strong wind.';
+                $refused[] = ['name' => $type->getName(), 'kind' => $type->getKindLabel(), 'ok' => false, 'text' => $reason];
+            } elseif (isset($rows[$id])) {
                 $rows[$type->getId()] += ['name' => $type->getName(), 'kind' => $type->getKindLabel()];
             } elseif ($distance > $type->getMaxDistanceKm()) {
                 $refused[] = ['name' => $type->getName(), 'kind' => $type->getKindLabel(), 'ok' => false,

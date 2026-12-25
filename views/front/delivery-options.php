@@ -58,8 +58,22 @@ require VIEW_PATH . '/partials/page-banner.php';
                                 <div><dt>To</dt><dd><?= e($address->getStreet()) ?>, <?= e($address->getCity()) ?></dd></div>
                                 <?php if ($distance !== null) : ?>
                                     <div><dt>Distance (straight line)</dt><dd><?= e(number_format($distance, 2, '.', '')) ?> km</dd></div>
+                                    <div>
+                                        <dt>Local weather</dt>
+                                        <dd>
+                                            <?php if ($weather) : ?>
+                                                Precipitation: <?= e((string) $weather['precipitation']) ?> mm · Wind: <?= e((string) $weather['wind_speed_10m']) ?> km/h
+                                                <a href="https://open-meteo.com/" rel="noreferrer">Open-Meteo</a>
+                                            <?php else : ?>
+                                                Weather unavailable. Drone availability is unverified.
+                                            <?php endif; ?>
+                                        </dd>
+                                    </div>
                                 <?php endif; ?>
                             </dl>
+                            <?php if ($weather) : ?>
+                                <p class="ds-muted small">In this simulation, drones are unavailable during precipitation or when wind reaches <?= DeliveryController::DRONE_WIND_LIMIT ?> km/h.</p>
+                            <?php endif; ?>
 
                             <?php if ($errors) : ?>
                                 <p class="ds-muted mb-0">Correct the weight to see the delivery options.</p>
