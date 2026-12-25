@@ -115,11 +115,11 @@ final class DeliveryController extends Controller
 
         $location = 'latitude=' . round($lat, 2) . '&longitude=' . round($lng, 2);
         $cache = $_SESSION['delivery_weather'][$location] ?? null;
-        if ($cache && $cache['expires'] > time()) {
+        if (isset($cache['data']['temperature_2m']) && $cache['expires'] > time()) {
             return $cache['data'];
         }
 
-        $url = 'https://api.open-meteo.com/v1/forecast?' . $location . '&current=precipitation,wind_speed_10m';
+        $url = 'https://api.open-meteo.com/v1/forecast?' . $location . '&current=temperature_2m,precipitation,wind_speed_10m';
         $curl = curl_init($url);
         curl_setopt($curl, CURLOPT_RETURNTRANSFER, true);
         curl_setopt($curl, CURLOPT_TIMEOUT, 3);

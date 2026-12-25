@@ -62,6 +62,9 @@ require VIEW_PATH . '/partials/page-banner.php';
                                         <dt>Local weather</dt>
                                         <dd>
                                             <?php if ($weather) : ?>
+                                                <?php if (is_numeric($weather['temperature_2m'] ?? null)) : ?>
+                                                    Temperature: <?= e((string) $weather['temperature_2m']) ?> °C ·
+                                                <?php endif; ?>
                                                 Precipitation: <?= e((string) $weather['precipitation']) ?> mm · Wind: <?= e((string) $weather['wind_speed_10m']) ?> km/h
                                                 <a href="https://open-meteo.com/" rel="noreferrer">Open-Meteo</a>
                                             <?php else : ?>
