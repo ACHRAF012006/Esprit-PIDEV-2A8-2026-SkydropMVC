@@ -2,20 +2,30 @@
 /**
  * S2 Mili - Back office (shop owner, advertiser, administrator): my wallet. Only the page content.
  * Customers see views/front/wallet.php. Rendered in the owner layout, or the admin layout for an administrator.
+<<<<<<< HEAD
  * Variables: $balance, $movements (rows of wallet_movements), $kinds [kind => label], $methods [key => label],
  * $min / $max (top-up limits), $errors, $old, $income (delivered orders of my shop paid online, to receive),
+=======
+ * Variables: $balance, $movements, $kinds (history labels), $methods, $min, $max, $errors, $old,
+>>>>>>> e797c09d800c0fc6fafd7bd61366ece948e1d3ed
  * $ads (my approved ads to pay).
  */
 $pageTitle = 'My wallet';
 require VIEW_PATH . '/partials/back-title.php';
 require View::file('partials/user-ui');
+<<<<<<< HEAD
 $incomeTotal = array_sum(array_column($income, 'amount'));
+=======
+>>>>>>> e797c09d800c0fc6fafd7bd61366ece948e1d3ed
 ?>
 <div class="grid grid-cols-12 gap-6">
   <div class="rounded-2xl border border-gray-200 bg-white p-5 md:p-6 dark:border-gray-800 dark:bg-white/3 col-span-12 xl:col-span-4">
     <span class="ds-metric-label text-sm text-gray-500 dark:text-gray-400"><i class="bi bi-wallet2" aria-hidden="true"></i>Balance <span class="simulation-badge">Simulation</span></span>
     <h4 class="mt-2 text-title-sm font-bold text-gray-800 dark:text-white/90"><?= e(money($balance)) ?></h4>
+<<<<<<< HEAD
     <p class="<?= $ui['help'] ?> mt-1">Pay your ads with it; a shop owner receives here the delivered orders paid online.</p>
+=======
+>>>>>>> e797c09d800c0fc6fafd7bd61366ece948e1d3ed
   </div>
   <div class="<?= $ui['card'] ?> col-span-12 p-5 sm:p-6 xl:col-span-8">
     <h3 class="text-lg font-semibold text-gray-800 dark:text-white/90">Top up</h3>
@@ -43,6 +53,7 @@ $incomeTotal = array_sum(array_column($income, 'amount'));
   </div>
 </div>
 
+<<<<<<< HEAD
 <?php if ($income) : ?>
   <div class="<?= $ui['card'] ?> mt-6 flex flex-wrap items-center justify-between gap-3 p-5 sm:p-6">
     <p class="text-sm text-gray-800 dark:text-white/90"><strong><?= e(money($incomeTotal)) ?></strong> to receive from <?= e((string) count($income)) ?> delivered order<?= count($income) === 1 ? '' : 's' ?> paid online.</p>
@@ -53,6 +64,8 @@ $incomeTotal = array_sum(array_column($income, 'amount'));
   </div>
 <?php endif; ?>
 
+=======
+>>>>>>> e797c09d800c0fc6fafd7bd61366ece948e1d3ed
 <?php if ($ads) : ?>
   <div class="<?= $ui['card'] ?> mt-6">
     <div class="px-5 py-4 sm:px-6"><h3 class="text-lg font-semibold text-gray-800 dark:text-white/90">Ads to pay</h3></div>

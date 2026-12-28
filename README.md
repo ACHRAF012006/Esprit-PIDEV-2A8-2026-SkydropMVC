@@ -32,6 +32,28 @@ Password for every account: `Skydrop2026`
 | Customer | customer@skydrop.test |
 | Advertiser | advertiser@skydrop.test |
 
+<<<<<<< HEAD
+=======
+## Shops, sales and renewals (Mili)
+
+- In **Shops**, select **Smart ranking** to factor in proximity, plan weight, opening status and delivered orders over 90 days. Choose two or three shops to compare today's hours, straight-line distances, ratings and products in stock. The QR button downloads a PNG for the current site's shop URL. For phone scans, open the directory using a site address reachable from the phone.
+- **My sales** compares revenue after discounts and excludes cancelled orders. Week and month shortcuts compare the same elapsed days of the previous week or month. Other dates use the preceding period of equal length. Product revenue includes its proportional share of order discounts. Peak hours and weekdays count orders independently.
+- The forecast multiplies mean daily revenue over up to 90 complete calendar days by the number of days next month. Days with no orders count. Fewer than ten orders triggers a limited data notice. The date filter controls the charts. The product and minimum order filters also apply to the forecast.
+- **My shop** recommends the lowest priced active plan with enough slots for the catalogue plus one spare per five recent delivered orders, capped at half the catalogue. The owner can review the plan before saving.
+
+### Monthly renewal setup
+
+New installs include the renewal schema. For an existing database, run only the `ALTER TABLE wallet_movements` and `CREATE TABLE IF NOT EXISTS shop_renewals` statements together under the S2 wallet upgrade comment in `database/skydrop.sql`.
+
+Schedule `php cron/shop-renewals.php` daily using the same PHP configuration and database as the site. For example, a Linux crontab entry for 08:00 is
+
+```cron
+0 8 * * * /usr/bin/php /path/to/SkydropMVC/cron/shop-renewals.php
+```
+
+Owners opt in under **My shop**. The first simulated charge is due one calendar month later. A short month uses its last day. The scheduler retries insufficient balances daily, checks the agreed price and shop status, and records successful charges in wallet history. It charges only one instalment after missed runs. Switching tiers clears consent. Turning renewal off stops future charges without changing the plan.
+
+>>>>>>> e797c09d800c0fc6fafd7bd61366ece948e1d3ed
 ## Coupon setup for teammates
 
 For a shared deployment, configure the PHP server once. For local installs, each

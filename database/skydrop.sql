@@ -454,6 +454,7 @@ CREATE TABLE IF NOT EXISTS wallets (
 
 -- Every movement of a wallet: + money in, - money out, and the balance after it (the history of the account).
 -- kind: top_up (simulated card or D17), order_payment (a customer pays an order of Zamel's orders table),
+<<<<<<< HEAD
 -- order_refund (that order was cancelled: the money comes back), order_income (a shop owner receives a delivered
 -- order paid online), ad_payment (an advertiser or a shop owner pays an ad of Karim's ads table),
 -- ad_fee (S5 Karim: the creation fee of an ad, taken when the ad is created).
@@ -463,6 +464,16 @@ CREATE TABLE IF NOT EXISTS wallet_movements (
     id            INT UNSIGNED  NOT NULL AUTO_INCREMENT,
     user_id       INT UNSIGNED  NOT NULL,
     kind          ENUM('top_up', 'order_payment', 'order_refund', 'order_income', 'ad_payment', 'ad_fee') NOT NULL,
+=======
+-- order_refund (refund for a cancelled order), order_income (retained for historical entries only),
+-- ad_payment (an advertiser or a shop owner pays an ad of Karim's ads table),
+-- ad_fee (S5 Karim: the creation fee of an ad), plan_renewal (S2 Mili: monthly shop subscription).
+-- The UNIQUE keys prevent duplicate payments and refunds. Deleting an order or ad keeps the movement (SET NULL).
+CREATE TABLE IF NOT EXISTS wallet_movements (
+    id            INT UNSIGNED  NOT NULL AUTO_INCREMENT,
+    user_id       INT UNSIGNED  NOT NULL,
+    kind          ENUM('top_up', 'order_payment', 'order_refund', 'order_income', 'ad_payment', 'ad_fee', 'plan_renewal') NOT NULL,
+>>>>>>> e797c09d800c0fc6fafd7bd61366ece948e1d3ed
     amount        DECIMAL(10,3) NOT NULL,
     balance_after DECIMAL(10,3) NOT NULL,
     order_id      INT UNSIGNED  NULL,
@@ -479,8 +490,25 @@ CREATE TABLE IF NOT EXISTS wallet_movements (
     CONSTRAINT chk_wallet_movements_amount CHECK (amount <> 0)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
+<<<<<<< HEAD
 -- Ads (S5 Karim): a database installed before the creation fee existed gets the kind 'ad_fee' too (running it again changes nothing).
 ALTER TABLE wallet_movements MODIFY kind ENUM('top_up', 'order_payment', 'order_refund', 'order_income', 'ad_payment', 'ad_fee') NOT NULL;
+=======
+-- S2 Mili: upgrade existing wallets and store only opt-in schedules. Keep historical movement kinds.
+ALTER TABLE wallet_movements MODIFY kind ENUM('top_up', 'order_payment', 'order_refund', 'order_income', 'ad_payment', 'ad_fee', 'plan_renewal') NOT NULL;
+
+CREATE TABLE IF NOT EXISTS shop_renewals (
+    shop_id INT UNSIGNED NOT NULL PRIMARY KEY,
+    plan_id INT UNSIGNED NOT NULL,
+    agreed_price DECIMAL(10,3) NOT NULL,
+    billing_day TINYINT UNSIGNED NOT NULL,
+    next_due DATE NOT NULL,
+    KEY idx_shop_renewals_due (next_due),
+    CONSTRAINT fk_renewal_shop FOREIGN KEY (shop_id) REFERENCES shops (id) ON DELETE CASCADE,
+    CONSTRAINT fk_renewal_plan FOREIGN KEY (plan_id) REFERENCES shop_plans (id) ON DELETE CASCADE,
+    CONSTRAINT chk_shop_renewal CHECK (agreed_price > 0 AND billing_day BETWEEN 1 AND 31)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+>>>>>>> e797c09d800c0fc6fafd7bd61366ece948e1d3ed
 
 -- Ads (S5 Karim): every click on an ad's link, and the verdict of the click-fraud check (AdController::click()).
 -- counted = a real click (ads.clicks + 1); own = the advertiser on their own ad; repeat = the same visitor again in the
