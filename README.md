@@ -32,8 +32,6 @@ Password for every account: `Skydrop2026`
 | Customer | customer@skydrop.test |
 | Advertiser | advertiser@skydrop.test |
 
-<<<<<<< HEAD
-=======
 ## Shops, sales and renewals (Mili)
 
 - In **Shops**, select **Smart ranking** to factor in proximity, plan weight, opening status and delivered orders over 90 days. Choose two or three shops to compare today's hours, straight-line distances, ratings and products in stock. The QR button downloads a PNG for the current site's shop URL. For phone scans, open the directory using a site address reachable from the phone.
@@ -53,7 +51,6 @@ Schedule `php cron/shop-renewals.php` daily using the same PHP configuration and
 
 Owners opt in under **My shop**. The first simulated charge is due one calendar month later. A short month uses its last day. The scheduler retries insufficient balances daily, checks the agreed price and shop status, and records successful charges in wallet history. It charges only one instalment after missed runs. Switching tiers clears consent. Turning renewal off stops future charges without changing the plan.
 
->>>>>>> e797c09d800c0fc6fafd7bd61366ece948e1d3ed
 ## Coupon setup for teammates
 
 For a shared deployment, configure the PHP server once. For local installs, each

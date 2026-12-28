@@ -1,15 +1,12 @@
 /* S2 Mili - Shops and plan tiers: the shop logos, the week's hours and "Shops near me" (front/shops.php, front/shop.php)
    and the small map of a shop page. */
 .shop-map { height: 260px; overflow: hidden; }
-<<<<<<< HEAD
-=======
 .shop-map-pin {
     color: #03213d;
     font-size: 32px;
     line-height: 1;
     filter: drop-shadow(0 0 2px white) drop-shadow(0 1px 3px #0004);
 }
->>>>>>> e797c09d800c0fc6fafd7bd61366ece948e1d3ed
 .shop-map-fallback {
     display: flex;
     flex-direction: column;
@@ -24,22 +21,6 @@
     text-align: center;
 }
 
-<<<<<<< HEAD
-/* Logo next to the name on a shop card, larger on the shop page. object-fit: the whole logo stays visible. */
-.shop-head { display: flex; align-items: center; gap: 12px; margin-bottom: 8px; }
-.shop-head .ds-card-title { margin: 0; }
-.shop-logo {
-    flex-shrink: 0;
-    width: 48px;
-    height: 48px;
-    padding: 4px;
-    object-fit: contain;
-    background: #fff;
-    border: 1px solid var(--ds-border, #e7e5e4);
-    border-radius: 10px;
-}
-.shop-logo-lg { display: block; width: 96px; height: 96px; padding: 8px; border-radius: 14px; }
-=======
 /* Shop directory. The circular logo straddles the cover and the shop information. */
 .shop-card { overflow: hidden; }
 .shop-card-cover {
@@ -91,7 +72,6 @@
     .shop-logo { width: 64px; height: 64px; }
     .shop-head { gap: 10px; }
 }
->>>>>>> e797c09d800c0fc6fafd7bd61366ece948e1d3ed
 
 /* The week's hours on a shop page: one line per day, today in bold. */
 .shop-week { list-style: none; margin: 0; padding: 0; }
@@ -106,23 +86,14 @@
 .shop-week li:last-child { border-bottom: 0; }
 .shop-week li.is-today { font-weight: 600; }
 
-<<<<<<< HEAD
-/* "Shops near me": the button and the line under it. */
-.shop-near { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
-.shop-near .ds-field-error { flex-basis: 100%; margin: 0; }
-.shop-near .ds-field-error:empty { display: none; }
-=======
 /* Location search. */
 .shop-near { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
 .shop-toolbar .ds-field-error { flex-basis: 100%; margin: 0; }
 .shop-toolbar .ds-field-error:empty { display: none; }
->>>>>>> e797c09d800c0fc6fafd7bd61366ece948e1d3ed
 
 /* The products of a shop page, one block per category. */
 .shop-products { margin-top: 32px; }
 .shop-products-category { margin: 20px 0 10px; }
-<<<<<<< HEAD
-=======
 
 .shop-actions { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; justify-content: space-between; }
 #compareShops.compare-ready { position: fixed; bottom: 24px; right: 24px; z-index: 1030; box-shadow: var(--ds-shadow-overlay); border: 1px solid var(--ds-teal); padding: 12px 22px; }
@@ -218,4 +189,3 @@
     .shop-toolbar .ds-search .form-control { flex-basis: 110px; }
     .shop-card .ds-card-footer { padding: 0 12px; gap: 6px; font-size: 13px; }
 }
->>>>>>> e797c09d800c0fc6fafd7bd61366ece948e1d3ed

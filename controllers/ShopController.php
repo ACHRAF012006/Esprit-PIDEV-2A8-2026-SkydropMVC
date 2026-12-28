@@ -13,16 +13,6 @@ final class ShopController extends Controller
     /** Folder of the shop logos (S2 Mili), next to index.php. Its files are never committed (uploads/shops/.gitignore). */
     public const LOGO_DIR = 'uploads/shops';
 
-<<<<<<< HEAD
-    /**
-     * Columns of a shop with its plan (JOIN shop_plans) and today's hours (LEFT JOIN shop_hours on today's day:
-     * no row = closed today). "Open now" is computed by MySQL; closes_at is always after opens_at (owner form rule
-     * and CHECK of the table), so a simple comparison is enough. WEEKDAY() + 1: 1 = Monday ... 7 = Sunday.
-     */
-    private const COLUMNS = 'SELECT s.*, p.name AS plan_name, p.rank_weight,
-            WEEKDAY(CURDATE()) + 1 AS today, t.opens_at AS today_opens, t.closes_at AS today_closes,
-            (t.shop_id IS NOT NULL AND CURTIME() >= t.opens_at AND CURTIME() < t.closes_at) AS open_now';
-=======
     private const DEMO_ART = [
         'Bio Market La Marsa' => 'organic',
         'Epicerie Lac' => 'grocery',
@@ -43,25 +33,12 @@ final class ShopController extends Controller
             WEEKDAY(CURDATE()) + 1 AS today, t.opens_at AS today_opens, t.closes_at AS today_closes,
             (t.shop_id IS NOT NULL AND CURTIME() >= t.opens_at AND CURTIME() < t.closes_at) AS open_now,
             (CURTIME() >= t.opens_at AND TIME_TO_SEC(TIMEDIFF(t.closes_at, CURTIME())) BETWEEN 1 AND 1800) AS closing_soon';
->>>>>>> e797c09d800c0fc6fafd7bd61366ece948e1d3ed
     private const FROM = '
         FROM shops s
         JOIN shop_plans p ON p.id = s.plan_id
         LEFT JOIN shop_hours t ON t.shop_id = s.id AND t.day = WEEKDAY(CURDATE()) + 1';
     public const SELECT = self::COLUMNS . self::FROM;
 
-<<<<<<< HEAD
-    /**
-     * Distance in km between the customer (:lat1 = :lat2, :lng1) and the shop, along the Earth (haversine, radius
-     * 6371 km). NULL when the shop has no position. Real prepared statements: each placeholder is used once.
-     */
-    private const DISTANCE = 'ROUND(6371 * 2 * ASIN(SQRT(
-            POWER(SIN(RADIANS(s.lat - :lat1) / 2), 2)
-            + COS(RADIANS(:lat2)) * COS(RADIANS(s.lat)) * POWER(SIN(RADIANS(s.lng - :lng1) / 2), 2)
-        )), 1) AS distance_km';
-
-=======
->>>>>>> e797c09d800c0fc6fafd7bd61366ece948e1d3ed
     public function __construct()
     {
         $this->db = \Database::getConnexion();
@@ -92,26 +69,6 @@ final class ShopController extends Controller
         } elseif ($v->get('lat') !== '') {
             $near = ['lat' => (float) $v->get('lat'), 'lng' => (float) $v->get('lng')];
         }
-<<<<<<< HEAD
-        // A customer can also start from the position of their default address (S6 Hedi, AddressController), for
-        // when the browser does not share its position.
-        $home = null;
-        if (Auth::hasRole('customer') && class_exists('AddressController')) {
-            $home = (new AddressController())->defaultOf((int) Auth::id());
-        }
-        $this->render('front/shops', [
-            'title' => 'Shops | SKYDROP',
-            'shops' => $this->findApprovedList(isset($errors['q']) ? '' : $q, $near),
-            'q' => $q,
-            'near' => $near,
-            'home' => $home,
-            'errors' => $errors,
-            'pageStyles' => ['css/shops.css'],
-            'pageScripts' => ['js/shops.js'],
-        ]);
-    }
-
-=======
         // Keep the saved address separate from the location used to sort the directory.
         $home = $default = null;
         if (Auth::hasRole('customer') && class_exists('AddressController')) {
@@ -245,7 +202,6 @@ final class ShopController extends Controller
         return $art ? asset("img/shops/$art.$extension") : null;
     }
 
->>>>>>> e797c09d800c0fc6fafd7bd61366ece948e1d3ed
     /** GET /shops/{id}: one approved shop, 404 for a pending, rejected or unknown shop. */
     public function show(string $id): void
     {
@@ -256,10 +212,7 @@ final class ShopController extends Controller
         $this->render('front/shop', [
             'title' => $shop->getName() . ' | SKYDROP',
             'shop' => $shop,
-<<<<<<< HEAD
-=======
             'images' => self::cardImages($shop),
->>>>>>> e797c09d800c0fc6fafd7bd61366ece948e1d3ed
             'hours' => $this->hoursOf($shop->getId()),
             'products' => $products->ofShop($shop->getId()),
             'shopRating' => $products->shopRating($shop->getId()),
@@ -335,25 +288,6 @@ final class ShopController extends Controller
         }
     }
 
-<<<<<<< HEAD
-    /**
-     * @param array{lat: float, lng: float}|null $near the customer's position, or null
-     * @return ShopModel[] approved shops: by plan weight (higher first) then name; with a position, the nearest first
-     *                     (shops without a position at the end).
-     */
-    private function findApprovedList(string $search, ?array $near = null): array
-    {
-        $args = [];
-        if ($near === null) {
-            $sql = self::SELECT;
-            $order = ' ORDER BY p.rank_weight DESC, s.name ASC';
-        } else {
-            $sql = self::COLUMNS . ', ' . self::DISTANCE . self::FROM;
-            $order = ' ORDER BY distance_km IS NULL, distance_km ASC, p.rank_weight DESC, s.name ASC';
-            $args += ['lat1' => $near['lat'], 'lat2' => $near['lat'], 'lng1' => $near['lng']];
-        }
-        $sql .= " WHERE s.status = 'approved'";
-=======
     // Haversine distance in km. Each origin needs distinct PDO placeholders, even for repeated latitudes.
     private static function distanceColumn(string $prefix, float $lat, float $lng, array &$args): string
     {
@@ -383,7 +317,6 @@ final class ShopController extends Controller
             $order = ' ORDER BY distance_km IS NULL, distance_km ASC, p.rank_weight DESC, s.name ASC';
         }
         $sql .= self::FROM . " WHERE s.status = 'approved'";
->>>>>>> e797c09d800c0fc6fafd7bd61366ece948e1d3ed
         if ($search !== '') {
             $sql .= ' AND s.name LIKE :q';
             $args['q'] = '%' . $search . '%';

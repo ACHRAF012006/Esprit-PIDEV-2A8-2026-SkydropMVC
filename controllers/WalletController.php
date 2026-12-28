@@ -6,10 +6,6 @@
  * - Every role: see my balance and history, top up (1 to 500 TND, the balance stays at 5 000 TND or less).
  * - Customer: pay an order of mine that is still unpaid and not finished (Zamel's orders table: payment_status ->
  *   'paid'); get the money of a cancelled order paid with the wallet back.
-<<<<<<< HEAD
- * - Shop owner: receive the money of the delivered orders of my shop that were paid online (wallet or card).
-=======
->>>>>>> e797c09d800c0fc6fafd7bd61366ece948e1d3ed
  * - Advertiser and shop owner: pay an approved ad of mine (Karim's ads table: payment_method 'wallet').
  * Other members' files are not changed: their tables are read and updated here with the same rules as their own
  * code (the conditions are inside each UPDATE, so a second click or another tab can never pay twice).
@@ -24,16 +20,10 @@ final class WalletController extends Controller
     public const TOP_UP_METHODS = ['card' => 'Bank card', 'd17' => 'D17 mobile wallet'];
     public const KINDS = [
         'top_up' => 'Top-up',
-<<<<<<< HEAD
-        'order_payment' => 'Order paid',
-        'order_refund' => 'Cancelled order refunded',
-        'order_income' => 'Delivered order received',
-=======
         'plan_renewal' => 'Shop plan renewed',
         'order_payment' => 'Order paid',
         'order_refund' => 'Cancelled order refunded',
         'order_income' => 'Delivered order received', // Historical entries only.
->>>>>>> e797c09d800c0fc6fafd7bd61366ece948e1d3ed
         'ad_payment' => 'Ad paid',
         'ad_fee' => 'Ad creation fee', // S5 Karim: taken when an ad is created (OwnerAdController::save())
     ];
@@ -51,11 +41,7 @@ final class WalletController extends Controller
     // PAGE
     // =================================================================================================
 
-<<<<<<< HEAD
-    /** GET /wallet: my balance, what I can pay or receive, and my last movements. */
-=======
     /** GET /wallet: my balance, payments, refunds and recent movements. */
->>>>>>> e797c09d800c0fc6fafd7bd61366ece948e1d3ed
     public function index(): void
     {
         Auth::requireRole(...self::ROLES);
@@ -76,10 +62,6 @@ final class WalletController extends Controller
             'old' => $old,
             'orders' => $role === 'customer' ? $this->payableOrders($me) : [],
             'refunds' => $role === 'customer' ? $this->refundableOrders($me) : [],
-<<<<<<< HEAD
-            'income' => $role === 'shop_owner' ? $this->incomeOrders($me) : [],
-=======
->>>>>>> e797c09d800c0fc6fafd7bd61366ece948e1d3ed
             'ads' => in_array($role, ['advertiser', 'shop_owner'], true) ? $this->payableAds($me) : [],
         ];
         // Customers live in the front office; the other roles in their back office (same page content).
@@ -165,33 +147,11 @@ final class WalletController extends Controller
         if (!$orders) {
             $this->fail('There is no money to get back.');
         }
-<<<<<<< HEAD
-        $total = $this->addAll($me, 'order_refund', $orders);
-=======
         $total = $this->refundOrders($me, $orders);
->>>>>>> e797c09d800c0fc6fafd7bd61366ece948e1d3ed
         flash('success', sprintf('%s came back to your wallet from %d cancelled order%s.', money($total), count($orders), count($orders) === 1 ? '' : 's'));
         $this->redirect(route('my-wallet'));
     }
 
-<<<<<<< HEAD
-    /** POST /wallet/income: the shop owner receives the delivered orders of their shop paid online. */
-    public function collect(): void
-    {
-        Auth::requireRole('shop_owner');
-        Csrf::check();
-        $me = (int) Auth::id();
-        $orders = $this->incomeOrders($me);
-        if (!$orders) {
-            $this->fail('There is no money to receive.');
-        }
-        $total = $this->addAll($me, 'order_income', $orders);
-        flash('success', sprintf('%s received from %d delivered order%s.', money($total), count($orders), count($orders) === 1 ? '' : 's'));
-        $this->redirect(route('my-wallet'));
-    }
-
-=======
->>>>>>> e797c09d800c0fc6fafd7bd61366ece948e1d3ed
     /** POST /wallet/ads/{id}/pay: an approved, unpaid ad of mine is paid with the wallet. */
     public function payAd(string $id): void
     {
@@ -232,8 +192,6 @@ final class WalletController extends Controller
     // FOR THE OTHER PAGES
     // =================================================================================================
 
-<<<<<<< HEAD
-=======
     /** The scheduler locks the subscription and advances its due date in this same transaction. */
     public function chargePlan(int $owner, float $price, string $reference): bool
     {
@@ -243,7 +201,6 @@ final class WalletController extends Controller
         return $this->move($owner, 'plan_renewal', -$price, null, null, $reference) !== null;
     }
 
->>>>>>> e797c09d800c0fc6fafd7bd61366ece948e1d3ed
     /**
      * S5 Karim - The creation fee of an ad (OwnerAdController::save()): takes $fee out of the wallet, kind 'ad_fee'.
      * Call it inside the caller's transaction (same PDO connection), so the ad and its fee are saved together.
@@ -299,20 +256,6 @@ final class WalletController extends Controller
         return $stmt->fetchAll();
     }
 
-<<<<<<< HEAD
-    /** @return array[] the delivered orders of my shop paid online (wallet or card) and not received yet. */
-    private function incomeOrders(int $me): array
-    {
-        $stmt = $this->db->prepare("SELECT o.id, o.total AS amount
-            FROM orders o JOIN shops s ON s.id = o.shop_id
-            WHERE s.owner_id = :me AND o.status = 'delivered' AND o.payment_status = 'paid'
-              AND NOT EXISTS (SELECT 1 FROM wallet_movements r WHERE r.kind = 'order_income' AND r.order_id = o.id)");
-        $stmt->execute(['me' => $me]);
-        return $stmt->fetchAll();
-    }
-
-=======
->>>>>>> e797c09d800c0fc6fafd7bd61366ece948e1d3ed
     /** @return array[] my approved ads not paid yet. */
     private function payableAds(int $me): array
     {
@@ -326,23 +269,14 @@ final class WalletController extends Controller
         return $stmt->fetchAll();
     }
 
-<<<<<<< HEAD
-    /** Credits every order of the list in one transaction; the UNIQUE (kind, order_id) key stops a second credit. */
-    private function addAll(int $me, string $kind, array $orders): float
-=======
     /** Refunds cancelled orders in one transaction. UNIQUE (kind, order_id) prevents duplicate refunds. */
     private function refundOrders(int $me, array $orders): float
->>>>>>> e797c09d800c0fc6fafd7bd61366ece948e1d3ed
     {
         $total = 0.0;
         $this->db->beginTransaction();
         try {
             foreach ($orders as $order) {
-<<<<<<< HEAD
-                $this->move($me, $kind, (float) $order['amount'], (int) $order['id'], null, null);
-=======
                 $this->move($me, 'order_refund', (float) $order['amount'], (int) $order['id'], null, null);
->>>>>>> e797c09d800c0fc6fafd7bd61366ece948e1d3ed
                 $total += (float) $order['amount'];
             }
             $this->db->commit();

@@ -8,11 +8,7 @@
  *    disabled, "Use Monday's hours" copies Monday to every ticked day, and each ticked day needs both times with the
  *    closing after the opening; at least one day is ticked. Messages and pattern come from OwnerShopController
  *    through data- attributes, so PHP and JavaScript say the same thing.
-<<<<<<< HEAD
- * 4. Owner shop form, logo (input[data-shop-logo]): 2 MB or less and a JPG / PNG / WEBP type, with the messages
-=======
  * 4. Owner shop form, logo and cover (input[data-shop-image]): 2 MB or less and a JPG / PNG / WEBP type, with the messages
->>>>>>> e797c09d800c0fc6fafd7bd61366ece948e1d3ed
  *    and limits written by the view from OwnerShopController (data-max-bytes, data-types, data-*-message).
  *    forms.js checks "required". The server reads the real type from the file content again.
  */
@@ -31,9 +27,6 @@
             maxZoom: 19,
             attribution: '&copy; OpenStreetMap contributors'
         }).addTo(map);
-<<<<<<< HEAD
-        window.L.marker([lat, lng]).addTo(map).bindPopup(box.dataset.name || '');
-=======
         var pin = window.L.divIcon({
             className: 'shop-map-pin',
             html: '<i class="bi bi-geo-alt-fill" aria-hidden="true"></i>',
@@ -42,7 +35,6 @@
         var label = document.createElement('span');
         label.textContent = box.dataset.name || '';
         window.L.marker([lat, lng], {icon: pin, title: label.textContent}).addTo(map).bindPopup(label);
->>>>>>> e797c09d800c0fc6fafd7bd61366ece948e1d3ed
     }
 
     /** Shows (or removes, when message is '') a message box with the shared look of forms.js, after `anchor`. */
@@ -176,42 +168,17 @@
     }
 
     // ---------------------------------------------------------------------------------------------
-<<<<<<< HEAD
-    // 4. Logo
-    // ---------------------------------------------------------------------------------------------
-
-    /** '' when the chosen logo is fine (or no file is chosen: forms.js handles "required"), otherwise the message. */
-    function logoError(input) {
-=======
     // 4. Logo and cover
     // ---------------------------------------------------------------------------------------------
 
     /** '' when the chosen image is fine (or no file is chosen: forms.js handles "required"), otherwise the message. */
     function imageError(input) {
->>>>>>> e797c09d800c0fc6fafd7bd61366ece948e1d3ed
         var file = input.files && input.files[0];
         if (!file) { return ''; }
         if (file.size > parseInt(input.dataset.maxBytes, 10)) { return input.dataset.sizeMessage; }
         return input.dataset.types.split(',').indexOf(file.type) === -1 ? input.dataset.typeMessage : '';
     }
 
-<<<<<<< HEAD
-    function showLogo(input, text) {
-        message('logo-file-error', input, text);
-        var server = document.getElementById('logo-error');
-        if (server && text) { server.hidden = true; }
-    }
-
-    function logoRule(input) {
-        // Capture phase, like the hours rule: runs before forms.js.
-        document.addEventListener('submit', function (event) {
-            if (event.target !== input.form) { return; }
-            var text = logoError(input);
-            showLogo(input, text);
-            if (text) { event.preventDefault(); }
-        }, true);
-        input.addEventListener('change', function () { showLogo(input, logoError(input)); });
-=======
     function showImageError(input, text) {
         message(input.id + '-file-error', input, text);
         var server = document.getElementById(input.id + '-error');
@@ -227,7 +194,6 @@
             if (text) { event.preventDefault(); }
         }, true);
         input.addEventListener('change', function () { showImageError(input, imageError(input)); });
->>>>>>> e797c09d800c0fc6fafd7bd61366ece948e1d3ed
     }
 
     function ready(fn) {
@@ -238,10 +204,6 @@
         drawMap();
         document.querySelectorAll('button[data-near-me]').forEach(nearMe);
         document.querySelectorAll('fieldset[data-hours-table]').forEach(hoursTable);
-<<<<<<< HEAD
-        document.querySelectorAll('input[data-shop-logo]').forEach(logoRule);
-=======
         document.querySelectorAll('input[data-shop-image]').forEach(imageRule);
->>>>>>> e797c09d800c0fc6fafd7bd61366ece948e1d3ed
     });
 })();

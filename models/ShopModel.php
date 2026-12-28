@@ -4,13 +4,8 @@
  * S2 Mili - One shop (row of shops): private attributes, getters / setters and fromArray().
  * No SQL and no logic here: they are in ShopController, OwnerShopController and AdminShopController.
  * Filled from the JOINs of those controllers: planName and rankWeight (shop_plans), ownerUsername (users),
-<<<<<<< HEAD
- * today / todayOpensAt / todayClosesAt and openNow (LEFT JOIN shop_hours on today's row), distanceKm (computed by
- * the SQL from the customer's position, on the "near me" list only). The hours of the whole week: ShopHourModel.
-=======
  * today / todayOpensAt / todayClosesAt, openNow and closingSoon (LEFT JOIN shop_hours on today's row), distanceKm from the
  * sorting origin and homeDistanceKm from the saved address. The hours of the whole week: ShopHourModel.
->>>>>>> e797c09d800c0fc6fafd7bd61366ece948e1d3ed
  */
 final class ShopModel
 {
@@ -39,18 +34,12 @@ final class ShopModel
     private int $rankWeight = 0;
     private string $ownerUsername = '';
     private bool $openNow = false;
-<<<<<<< HEAD
-=======
     private bool $closingSoon = false;
->>>>>>> e797c09d800c0fc6fafd7bd61366ece948e1d3ed
     private int $today = 1;
     private ?string $todayOpensAt = null;
     private ?string $todayClosesAt = null;
     private ?float $distanceKm = null;
-<<<<<<< HEAD
-=======
     private ?float $homeDistanceKm = null;
->>>>>>> e797c09d800c0fc6fafd7bd61366ece948e1d3ed
 
     public function getId(): int { return $this->id; }
     public function getOwnerId(): int { return $this->ownerId; }
@@ -72,10 +61,7 @@ final class ShopModel
     public function getRankWeight(): int { return $this->rankWeight; }
     public function getOwnerUsername(): string { return $this->ownerUsername; }
     public function isOpenNow(): bool { return $this->openNow; }
-<<<<<<< HEAD
-=======
     public function isClosingSoon(): bool { return $this->closingSoon; }
->>>>>>> e797c09d800c0fc6fafd7bd61366ece948e1d3ed
     /** Today's day number (1 = Monday ... 7 = Sunday), from MySQL, like the hours. */
     public function getToday(): int { return $this->today; }
     /** Today's opening time, or null when the shop is closed today. */
@@ -83,10 +69,7 @@ final class ShopModel
     public function getTodayClosesAt(): ?string { return $this->todayClosesAt; }
     /** Distance in km from the customer's position, or null (no position given, or the shop has none). */
     public function getDistanceKm(): ?float { return $this->distanceKm; }
-<<<<<<< HEAD
-=======
     public function getHomeDistanceKm(): ?float { return $this->homeDistanceKm; }
->>>>>>> e797c09d800c0fc6fafd7bd61366ece948e1d3ed
 
     /** The label of the status, for example "Waiting for approval". */
     public function getStatusLabel(): string { return self::STATUSES[$this->status] ?? $this->status; }
@@ -109,18 +92,12 @@ final class ShopModel
     public function setRankWeight(int $rankWeight): void { $this->rankWeight = $rankWeight; }
     public function setOwnerUsername(string $ownerUsername): void { $this->ownerUsername = $ownerUsername; }
     public function setOpenNow(bool $openNow): void { $this->openNow = $openNow; }
-<<<<<<< HEAD
-=======
     public function setClosingSoon(bool $closingSoon): void { $this->closingSoon = $closingSoon; }
->>>>>>> e797c09d800c0fc6fafd7bd61366ece948e1d3ed
     public function setToday(int $today): void { $this->today = $today; }
     public function setTodayOpensAt(?string $todayOpensAt): void { $this->todayOpensAt = $todayOpensAt; }
     public function setTodayClosesAt(?string $todayClosesAt): void { $this->todayClosesAt = $todayClosesAt; }
     public function setDistanceKm(?float $distanceKm): void { $this->distanceKm = $distanceKm; }
-<<<<<<< HEAD
-=======
     public function setHomeDistanceKm(?float $km): void { $this->homeDistanceKm = $km; }
->>>>>>> e797c09d800c0fc6fafd7bd61366ece948e1d3ed
 
     /**
      * A row of shops, with the joined columns plan_name, rank_weight, owner_username, today, today_opens, today_closes,
@@ -147,18 +124,12 @@ final class ShopModel
         $shop->setRankWeight((int) ($row['rank_weight'] ?? 0));
         $shop->setOwnerUsername((string) ($row['owner_username'] ?? ''));
         $shop->setOpenNow((bool) ($row['open_now'] ?? false));
-<<<<<<< HEAD
-=======
         $shop->setClosingSoon((bool) ($row['closing_soon'] ?? false));
->>>>>>> e797c09d800c0fc6fafd7bd61366ece948e1d3ed
         $shop->setToday((int) ($row['today'] ?? 1));
         $shop->setTodayOpensAt(isset($row['today_opens']) ? (string) $row['today_opens'] : null);
         $shop->setTodayClosesAt(isset($row['today_closes']) ? (string) $row['today_closes'] : null);
         $shop->setDistanceKm(isset($row['distance_km']) ? (float) $row['distance_km'] : null);
-<<<<<<< HEAD
-=======
         $shop->setHomeDistanceKm(isset($row['home_distance_km']) ? (float) $row['home_distance_km'] : null);
->>>>>>> e797c09d800c0fc6fafd7bd61366ece948e1d3ed
         return $shop;
     }
 }

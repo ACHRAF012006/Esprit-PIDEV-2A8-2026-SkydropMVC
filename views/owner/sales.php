@@ -19,11 +19,8 @@ require View::file('partials/user-ui');
     <?php endif; ?>
   </div>
 <?php else : ?>
-<<<<<<< HEAD
-=======
   <?php require VIEW_PATH . '/owner/sales-insights.php'; ?>
   <h3 class="text-lg font-semibold text-gray-800 dark:text-white/90 mb-4">All-time sales · All products</h3>
->>>>>>> e797c09d800c0fc6fafd7bd61366ece948e1d3ed
   <?php
   $metrics = [
       ['Total revenue', money($totals['revenue']), 'bi-graph-up', $totals['orders'] - $totals['cancelled'] . ' order' . ($totals['orders'] - $totals['cancelled'] === 1 ? '' : 's') . ' not cancelled'],

@@ -28,23 +28,16 @@ final class OwnerSalesController extends Controller
         $me = (int) Auth::id();
         $shop = (new ShopController())->ofOwner($me);
         $ready = $this->ordersReady();
-<<<<<<< HEAD
-=======
         $products = $shop !== null && $ready ? $this->byProduct($me) : [];
->>>>>>> e797c09d800c0fc6fafd7bd61366ece948e1d3ed
         $this->render('owner/sales', [
             'title' => 'My sales | SKYDROP Owner',
             'shop' => $shop,
             'ready' => $ready,
             'totals' => $shop !== null && $ready ? $this->totals($me) : null,
-<<<<<<< HEAD
-            'products' => $shop !== null && $ready ? $this->byProduct($me) : [],
-=======
             'products' => $products,
             'report' => $shop && $ready ? $this->report($me, $shop, $products) : null,
             'pageStyles' => ['css/shop-insights.css'],
             'pageScripts' => ['js/sales.js'],
->>>>>>> e797c09d800c0fc6fafd7bd61366ece948e1d3ed
         ]);
     }
 
@@ -111,8 +104,6 @@ final class OwnerSalesController extends Controller
         ], $stmt->fetchAll());
     }
 
-<<<<<<< HEAD
-=======
     /** Use the shop database's calendar, including for orders placed close to midnight. */
     private function report(int $me, ShopModel $shop, array $products): array
     {
@@ -232,7 +223,6 @@ final class OwnerSalesController extends Controller
         return $stmt;
     }
 
->>>>>>> e797c09d800c0fc6fafd7bd61366ece948e1d3ed
     /** True when the orders part (S4 Zamel) and the products part (S3 Islem) are installed. */
     public function ordersReady(): bool
     {
