@@ -1,13 +1,5 @@
 // S2 Mili. Build QR codes locally so shop links never go to another service.
 (() => {
-    const recommendation = document.querySelector('[data-suggested-plan]');
-    if (recommendation) recommendation.addEventListener('click', () => {
-        const plan = document.querySelector('#plan_id');
-        plan.value = recommendation.dataset.suggestedPlan;
-        plan.dispatchEvent(new Event('change', {bubbles: true}));
-        plan.focus();
-    });
-
     const qrDialog = document.querySelector('#shopQr');
     document.querySelectorAll('.shop-dialog [data-close]').forEach(button => {
         button.addEventListener('click', () => button.closest('dialog').close());

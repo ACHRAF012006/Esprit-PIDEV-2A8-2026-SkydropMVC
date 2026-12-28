@@ -4,7 +4,7 @@
         <h3><?= e($shop->getName()) ?></h3>
         <dl>
             <dt>Distance</dt><dd><?= e($detail['distance']) ?></dd>
-            <dt>Today · <?= e($shop->isOpenNow() ? 'Open now' : 'Closed now') ?></dt>
+            <dt>Today · <?= e($shop->isClosingSoon() ? 'Closing soon' : ($shop->isOpenNow() ? 'Open now' : 'Closed now')) ?></dt>
             <dd><?= e($shop->getTodayOpensAt() ? substr($shop->getTodayOpensAt(), 0, 5) . ' – ' . substr($shop->getTodayClosesAt(), 0, 5) : 'Closed today') ?></dd>
             <dt>Customer rating</dt><dd><?= e($detail['rating']) ?></dd>
             <dt>In stock (<?= e((string) count($detail['products'])) ?>)</dt>

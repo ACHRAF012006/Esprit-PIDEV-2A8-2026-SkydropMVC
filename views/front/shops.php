@@ -15,49 +15,51 @@ $showSortDistance = $near !== null && (!$nearDefault || $default !== $home);
 require VIEW_PATH . '/partials/page-banner.php';
 ?>
     <div class="container ds-main">
-        <form class="ds-search mb-4" method="get" action="<?= e(route('shops')) ?>" role="search" novalidate data-validate>
-            <input type="hidden" name="page" value="shops">
-            <?php if ($sort === 'smart') : ?><input type="hidden" name="sort" value="smart"><?php endif; ?>
-            <?php if ($nearDefault) : ?><input type="hidden" name="near" value="address">
-            <?php elseif ($near) : ?>
-                <input type="hidden" name="lat" value="<?= e((string) $near['lat']) ?>">
-                <input type="hidden" name="lng" value="<?= e((string) $near['lng']) ?>">
-            <?php endif; ?>
-            <label class="visually-hidden" for="shopSearch">Search a shop by name</label>
-            <input class="form-control <?= e(isset($errors['q']) ? 'is-invalid' : '') ?>" type="search" id="shopSearch" name="q" value="<?= e($q) ?>" placeholder="Search a shop by name" data-max-length="80">
-            <?php if (isset($errors['q'])) : ?><div class="invalid-feedback"><?= e($errors['q']) ?></div><?php endif; ?>
-            <button class="btn btn-primary" type="submit">Search</button>
-            <?php if ($q !== '' || $near !== null || $sort === 'smart') : ?>
-                <a class="btn btn-outline" href="<?= e(route('shops')) ?>">Clear</a>
-            <?php endif; ?>
-        </form>
+        <div class="shop-toolbar">
+            <form class="ds-search" method="get" action="<?= e(route('shops')) ?>" role="search" novalidate data-validate>
+                <input type="hidden" name="page" value="shops">
+                <?php if ($sort === 'smart') : ?><input type="hidden" name="sort" value="smart"><?php endif; ?>
+                <?php if ($nearDefault) : ?><input type="hidden" name="near" value="address">
+                <?php elseif ($near) : ?>
+                    <input type="hidden" name="lat" value="<?= e((string) $near['lat']) ?>">
+                    <input type="hidden" name="lng" value="<?= e((string) $near['lng']) ?>">
+                <?php endif; ?>
+                <label class="visually-hidden" for="shopSearch">Search a shop by name</label>
+                <input class="form-control <?= e(isset($errors['q']) ? 'is-invalid' : '') ?>" type="search" id="shopSearch" name="q" value="<?= e($q) ?>" placeholder="Search shops" data-max-length="80">
+                <?php if (isset($errors['q'])) : ?><div class="invalid-feedback"><?= e($errors['q']) ?></div><?php endif; ?>
+                <button class="btn btn-primary" type="submit">Search</button>
+                <?php if ($q !== '' || $near !== null || $sort === 'smart') : ?>
+                    <a class="btn btn-outline" href="<?= e(route('shops')) ?>">Clear</a>
+                <?php endif; ?>
+            </form>
 
-        <form class="shop-near mb-4" id="shopNearForm" method="get" action="<?= e(route('shops')) ?>">
-            <input type="hidden" name="page" value="shops">
-            <input type="hidden" name="q" value="<?= e(isset($errors['q']) ? '' : $q) ?>">
-            <input type="hidden" name="lat" value="">
-            <input type="hidden" name="lng" value="">
-            <button class="btn btn-outline" type="button" data-near-me data-form="shopNearForm" data-status="shopNearStatus" hidden
-                    data-denied-message="Your browser did not share your position. Allow the location for this site (lock icon next to the address), use one of your addresses, or search by name.">
-                <i class="bi bi-geo-alt" aria-hidden="true"></i> Shops near me
-            </button>
-            <?php if ($default !== null) : ?>
-                <a class="btn btn-outline" href="<?= e(route('shops', ['q' => isset($errors['q']) ? '' : $q, 'near' => 'address'])) ?>">
-                    <i class="bi bi-house" aria-hidden="true"></i> Near my address (<?= e($default->getLabel()) ?>)
-                </a>
-            <?php elseif (Auth::hasRole('customer')) : ?>
-                <a class="btn btn-link btn-sm" href="<?= e(route('my-address-form')) ?>">Add an address to find shops near it</a>
-            <?php endif; ?>
+            <form class="shop-near" id="shopNearForm" method="get" action="<?= e(route('shops')) ?>">
+                <input type="hidden" name="page" value="shops">
+                <input type="hidden" name="q" value="<?= e(isset($errors['q']) ? '' : $q) ?>">
+                <input type="hidden" name="lat" value="">
+                <input type="hidden" name="lng" value="">
+                <button class="btn btn-outline" type="button" data-near-me data-form="shopNearForm" data-status="shopNearStatus" hidden
+                        data-denied-message="Your browser did not share your position. Allow the location for this site (lock icon next to the address), use one of your addresses, or search by name.">
+                    <i class="bi bi-geo-alt" aria-hidden="true"></i> Shops near me
+                </button>
+                <?php if ($default !== null) : ?>
+                    <a class="btn btn-outline" href="<?= e(route('shops', ['q' => isset($errors['q']) ? '' : $q, 'near' => 'address'])) ?>">
+                        <i class="bi bi-house" aria-hidden="true"></i> Near my address<span class="shop-near-label">(<?= e($default->getLabel()) ?>)</span>
+                    </a>
+                <?php elseif (Auth::hasRole('customer')) : ?>
+                    <a class="btn btn-link btn-sm" href="<?= e(route('my-address-form')) ?>">Add an address to find shops near it</a>
+                <?php endif; ?>
+            </form>
+            <a class="btn btn-outline" href="<?= e($sortUrl) ?>"><i class="bi bi-sort-down" aria-hidden="true"></i> <?= e($sort === 'smart' ? ($near ? 'Nearest first' : 'Sort by plan') : 'Smart ranking') ?></a>
             <?php if ($near !== null) : ?>
                 <span class="ds-muted small">Distances from <?= e($nearDefault ? $default->getLabel() : 'your position') ?>. <span class="simulation-badge">Simulation</span> Shop positions are typed by their owners.</span>
             <?php endif; ?>
             <p class="ds-field-error mb-0" id="shopNearStatus" role="status" aria-live="polite"><?= e($errors['position'] ?? '') ?></p>
-        </form>
+        </div>
 
-        <div class="ds-section-head">
+        <div class="ds-section-head shop-results">
             <h2 class="h5"><?= e((string) count($shops)) ?> shop<?= count($shops) === 1 ? '' : 's' ?><?= e($q !== '' && !isset($errors['q']) ? ' for "' . $q . '"' : '') ?><?= e(['smart' => ' · Smart ranking', 'nearest' => ' · Nearest first', 'plan' => ''][$sort]) ?></h2>
             <div class="shop-actions">
-                <a class="btn btn-outline btn-sm" href="<?= e($sortUrl) ?>"><i class="bi bi-sort-down" aria-hidden="true"></i> <?= e($sort === 'smart' ? ($near ? 'Nearest first' : 'Sort by plan') : 'Smart ranking') ?></a>
                 <?php if (count($shops) >= 2) : ?>
                     <button id="compareShops" type="button" class="btn btn-primary btn-sm" disabled>Compare (0/3)</button>
                 <?php endif; ?>
@@ -93,10 +95,19 @@ require VIEW_PATH . '/partials/page-banner.php';
                                     </div>
                                     <div class="shop-identity">
                                         <h3 class="ds-card-title"><a href="<?= e(route('shop', ['id' => $shop->getId()])) ?>"><?= e($shop->getName()) ?></a></h3>
-                                        <span class="ds-tag"><?= e($shop->getPlanName()) ?></span>
-                                        <?php if ($shop->isOpenNow()) : ?>
-                                            <span class="ds-tag ds-tag-ok">Open now</span>
-                                        <?php endif; ?>
+                                        <div class="shop-badges">
+                                            <?php
+                                            $tierName = $shop->getPlanName();
+                                            require VIEW_PATH . '/partials/shop-tier.php';
+                                            ?>
+                                            <?php if ($shop->isClosingSoon()) : ?>
+                                                <span class="shop-state ending">Closing soon</span>
+                                            <?php elseif ($shop->isOpenNow()) : ?>
+                                                <span class="shop-state open">Open now</span>
+                                            <?php else : ?>
+                                                <span class="shop-state closed">Closed</span>
+                                            <?php endif; ?>
+                                        </div>
                                     </div>
                                 </div>
                                 <ul class="ds-meta">
@@ -105,7 +116,7 @@ require VIEW_PATH . '/partials/page-banner.php';
                                     <?php endif; ?>
                                     <li><i class="bi bi-clock" aria-hidden="true"></i><?php if ($shop->getTodayOpensAt() !== null) : ?>Today <?= e(substr($shop->getTodayOpensAt(), 0, 5)) ?> to <?= e(substr((string) $shop->getTodayClosesAt(), 0, 5)) ?><?php else : ?>Closed today<?php endif; ?></li>
                                     <?php if ($home !== null) : ?>
-                                        <li><i class="bi bi-house" aria-hidden="true"></i>
+                                        <li class="<?= $km !== null ? 'shop-distance' : '' ?>"><i class="bi bi-house" aria-hidden="true"></i>
                                             <?php if ($km !== null) : ?>
                                                 <span title="Straight-line distance"><?= e($km < 0.1 ? '< 0.1' : number_format($km, 1)) ?> km from <?= e($home->getLabel()) ?></span>
                                             <?php else : ?>
@@ -118,7 +129,7 @@ require VIEW_PATH . '/partials/page-banner.php';
                                         </li>
                                     <?php endif; ?>
                                     <?php if ($showSortDistance && (!$home || $km !== null)) : ?>
-                                        <li><i class="bi bi-geo" aria-hidden="true"></i>
+                                        <li class="<?= $shop->getDistanceKm() !== null ? 'shop-distance' : '' ?>"><i class="bi bi-geo-alt" aria-hidden="true"></i>
                                             <?php if ($shop->getDistanceKm() !== null) : ?>
                                                 <?= e(number_format($shop->getDistanceKm(), 1)) ?> km from <?= e($nearDefault ? $default->getLabel() : 'your position') ?>
                                             <?php else : ?>

@@ -10,8 +10,7 @@
  * $canMessage (show the message button), $lowStock (ProductController::LOW_STOCK).
  */
 $hasPosition = $shop->getLat() !== null && $shop->getLng() !== null;
-$logoUrl = $shop->getLogo() !== null ? url(ShopController::LOGO_DIR . '/' . $shop->getLogo()) : null;
-$coverUrl = $shop->getCover() !== null ? url(ShopController::LOGO_DIR . '/' . $shop->getCover()) : null;
+['logo' => $logoUrl, 'cover' => $coverUrl] = $images;
 $byCategory = [];
 foreach ($products as $p) {
     $byCategory[$p->getCategoryName()][] = $p;

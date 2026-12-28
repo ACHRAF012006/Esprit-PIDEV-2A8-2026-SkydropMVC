@@ -58,6 +58,8 @@ final class OwnerShopController extends Controller
         $this->render('owner/shop', [
             'title' => ($shop ? 'My shop' : 'Create my shop') . ' | SKYDROP Back office',
             'shop' => $shop,
+            'images' => ShopController::cardImages($shop),
+            'today' => $shop?->getToday() ?? (int) date('N'),
             'hours' => $hours,
             'days' => ShopHourModel::DAYS,
             'hoursMessage' => self::HOURS_MESSAGE,
@@ -70,11 +72,13 @@ final class OwnerShopController extends Controller
             'timePattern' => self::TIME_PATTERN,
             'timeMessage' => self::TIME_MESSAGE,
             'maxLogoBytes' => self::MAX_LOGO_BYTES,
+            'maxCoverBytes' => ImageUpload::MAX_BYTES,
+            'coverSizeMessage' => ImageUpload::SIZE_MESSAGE,
             'logoTypes' => array_keys(self::LOGO_TYPES),
             'logoSizeMessage' => self::LOGO_SIZE_MESSAGE,
             'logoTypeMessage' => self::LOGO_TYPE_MESSAGE,
-            'pageScripts' => ['js/shops.js', 'lib/qrcode-generator-1.4.4.min.js', 'js/shop-tools.js'],
-            'pageStyles' => ['css/products.css', 'css/shops.css', 'css/shop-insights.css'],
+            'pageScripts' => ['js/shops.js', 'lib/qrcode-generator-1.4.4.min.js', 'js/shop-tools.js', 'js/shop-editor.js'],
+            'pageStyles' => ['css/products.css', 'css/shops.css', 'css/shop-editor.css'],
         ] + $this->formState());
     }
 

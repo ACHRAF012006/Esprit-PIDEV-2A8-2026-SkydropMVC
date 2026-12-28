@@ -4,7 +4,7 @@
  * S2 Mili - One shop (row of shops): private attributes, getters / setters and fromArray().
  * No SQL and no logic here: they are in ShopController, OwnerShopController and AdminShopController.
  * Filled from the JOINs of those controllers: planName and rankWeight (shop_plans), ownerUsername (users),
- * today / todayOpensAt / todayClosesAt and openNow (LEFT JOIN shop_hours on today's row), distanceKm from the
+ * today / todayOpensAt / todayClosesAt, openNow and closingSoon (LEFT JOIN shop_hours on today's row), distanceKm from the
  * sorting origin and homeDistanceKm from the saved address. The hours of the whole week: ShopHourModel.
  */
 final class ShopModel
@@ -34,6 +34,7 @@ final class ShopModel
     private int $rankWeight = 0;
     private string $ownerUsername = '';
     private bool $openNow = false;
+    private bool $closingSoon = false;
     private int $today = 1;
     private ?string $todayOpensAt = null;
     private ?string $todayClosesAt = null;
@@ -60,6 +61,7 @@ final class ShopModel
     public function getRankWeight(): int { return $this->rankWeight; }
     public function getOwnerUsername(): string { return $this->ownerUsername; }
     public function isOpenNow(): bool { return $this->openNow; }
+    public function isClosingSoon(): bool { return $this->closingSoon; }
     /** Today's day number (1 = Monday ... 7 = Sunday), from MySQL, like the hours. */
     public function getToday(): int { return $this->today; }
     /** Today's opening time, or null when the shop is closed today. */
@@ -90,6 +92,7 @@ final class ShopModel
     public function setRankWeight(int $rankWeight): void { $this->rankWeight = $rankWeight; }
     public function setOwnerUsername(string $ownerUsername): void { $this->ownerUsername = $ownerUsername; }
     public function setOpenNow(bool $openNow): void { $this->openNow = $openNow; }
+    public function setClosingSoon(bool $closingSoon): void { $this->closingSoon = $closingSoon; }
     public function setToday(int $today): void { $this->today = $today; }
     public function setTodayOpensAt(?string $todayOpensAt): void { $this->todayOpensAt = $todayOpensAt; }
     public function setTodayClosesAt(?string $todayClosesAt): void { $this->todayClosesAt = $todayClosesAt; }
@@ -121,6 +124,7 @@ final class ShopModel
         $shop->setRankWeight((int) ($row['rank_weight'] ?? 0));
         $shop->setOwnerUsername((string) ($row['owner_username'] ?? ''));
         $shop->setOpenNow((bool) ($row['open_now'] ?? false));
+        $shop->setClosingSoon((bool) ($row['closing_soon'] ?? false));
         $shop->setToday((int) ($row['today'] ?? 1));
         $shop->setTodayOpensAt(isset($row['today_opens']) ? (string) $row['today_opens'] : null);
         $shop->setTodayClosesAt(isset($row['today_closes']) ? (string) $row['today_closes'] : null);

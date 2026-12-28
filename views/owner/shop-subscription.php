@@ -1,38 +1,77 @@
 <?php
-// S2 Mili. Plan controls are separate from the shop edit form.
-$recommended = $subscription['suggestion'];
-$renewing = $subscription['enabled'];
+// Plan selections update the shop form. Renewal has its own POST for the saved plan.
+$recommended = $subscription['suggestion'] ?? null;
+$renewing = $subscription['enabled'] ?? false;
 ?>
-<div class="shop-plans">
-  <section>
-    <h3>Recommended plan</h3>
-    <?php if ($recommended) : ?>
-      <strong><?= e($recommended->getName()) ?> · <?= e(money($recommended->getMonthlyPrice())) ?>/month</strong>
+<section class="shop-plans" aria-labelledby="planTitle">
+  <div class="shop-plan-heading">
+    <div>
+      <h3 id="planTitle" class="shop-heading"><i class="bi bi-layers" aria-hidden="true"></i> Subscription plans</h3>
+      <p>Higher priority puts your shop closer to the top of the default listing.</p>
+    </div>
+    <?php if ($subscription) : ?>
+      <div class="shop-capacity">
+        <label for="productCapacity">
+          <span><?= e($shop->getPlanName()) ?> capacity</span>
+          <b><?= e((string) $subscription['products']) ?> / <?= e((string) $subscription['capacity']) ?> products</b>
+        </label>
+        <progress id="productCapacity" value="<?= e((string) min($subscription['products'], $subscription['capacity'])) ?>"
+                  max="<?= e((string) $subscription['capacity']) ?>"></progress>
+      </div>
     <?php endif; ?>
-    <p><?= e((string) $subscription['products']) ?> product<?= $subscription['products'] === 1 ? '' : 's' ?> · <?= e((string) $subscription['sales']) ?> delivered order<?= $subscription['sales'] === 1 ? '' : 's' ?> in 30 days.
-      We estimate you need space for <?= e((string) $subscription['target']) ?> products, including room to grow.</p>
-    <?php if (!$recommended) : ?>
-      <p>No active plan has that capacity.</p>
-    <?php elseif ($recommended->getId() === $shop->getPlanId()) : ?>
-      <p>Your current plan is the lowest priced option that fits.</p>
-    <?php else : ?>
-      <p>The lowest priced fit allows <?= e((string) $recommended->getMaxProducts()) ?> products. Review the selection below and save your shop to switch.</p>
-      <button class="<?= e($ui['outline']) ?>" type="button" data-suggested-plan="<?= e((string) $recommended->getId()) ?>">Select <?= e($recommended->getName()) ?> in form</button>
-    <?php endif; ?>
-  </section>
-  <section>
-    <h3>Automatic renewal · <?= e($shop->getPlanName()) ?></h3>
-    <strong><?= e($subscription['pause'] && $renewing ? 'Paused' : ($renewing ? 'On' : 'Off')) ?> · <?= e(money($subscription['price'])) ?>/month</strong>
-    <?php if ($subscription['pause']) : ?>
-      <p><?= e($subscription['pause']) ?></p>
-    <?php else : ?>
-      <p><?= $renewing ? 'Next payment due' : 'First payment if enabled' ?> <?= e($subscription['due']) ?> from your simulated wallet.
-        Balance <a class="sky-link" href="<?= e(route('my-wallet')) ?>"><?= e(money($subscription['balance'])) ?></a>.</p>
-      <p>Changing plans turns renewal off. A price change pauses payment. Insufficient funds are retried daily.</p>
-      <?php if ($subscription['balance'] < $subscription['price']) : ?>
-        <p><a class="sky-link" href="<?= e(route('my-wallet')) ?>">Top up</a> to cover the monthly price.</p>
+  </div>
+  <div class="shop-plan-grid">
+    <?php foreach ($plans as $plan) :
+        $current = $shop && $plan->getId() === $shop->getPlanId();
+        $suggested = $recommended && $plan->getId() === $recommended->getId();
+        $tierName = $plan->getName();
+        ?>
+      <article class="shop-plan<?= $current ? ' is-current' : '' ?>">
+        <?php if ($suggested) : ?><span class="shop-ribbon"><i class="bi bi-stars" aria-hidden="true"></i> Recommended</span><?php endif; ?>
+        <h4>
+          <?php require VIEW_PATH . '/partials/shop-tier.php'; ?>
+          <?php if ($current) : ?><span class="shop-current">Current plan</span><?php endif; ?>
+        </h4>
+        <div class="shop-price"><strong><?= e(money($plan->getMonthlyPrice())) ?></strong> / month</div>
+        <ul>
+          <li><i class="bi bi-box-seam" aria-hidden="true"></i> Up to <?= e((string) $plan->getMaxProducts()) ?> products</li>
+          <li><i class="bi bi-sort-up" aria-hidden="true"></i> Visibility priority <?= e((string) $plan->getRankWeight()) ?></li>
+        </ul>
+        <button type="button" class="shop-choose" hidden data-plan-choice="<?= e((string) $plan->getId()) ?>" data-name="<?= e($tierName) ?>"
+                aria-controls="plan_id" aria-label="Select <?= e($tierName) ?>" aria-pressed="false">
+          <i class="bi bi-check2" aria-hidden="true"></i><span>Select <?= e($tierName) ?></span>
+        </button>
+      </article>
+    <?php endforeach; ?>
+  </div>
+  <?php if ($subscription) : ?>
+    <p class="shop-reason">
+      <?php if ($recommended) : ?>
+        <strong><?= e($recommended->getName()) ?></strong> is the lowest-priced plan with room for <?= e((string) $subscription['target']) ?> products,
+        based on your catalogue and <?= e((string) $subscription['sales']) ?> delivered order<?= $subscription['sales'] === 1 ? '' : 's' ?> in the last 30 days.
+      <?php else : ?>
+        No active plan has room for the estimated <?= e((string) $subscription['target']) ?> products.
       <?php endif; ?>
-    <?php endif; ?>
+    </p>
+  <?php endif; ?>
+  <p class="shop-choice-note" role="status" aria-live="polite"></p>
+</section>
+<?php if ($subscription) : ?>
+  <section class="shop-renewal">
+    <div>
+      <h3 class="shop-heading"><i class="bi bi-arrow-repeat" aria-hidden="true"></i> Automatic renewal · <?= e($shop->getPlanName()) ?></h3>
+      <p><b><?= e($subscription['pause'] && $renewing ? 'Paused' : ($renewing ? 'On' : 'Off')) ?> · <?= e(money($subscription['price'])) ?>/month</b></p>
+      <?php if ($subscription['pause']) : ?>
+        <p><?= e($subscription['pause']) ?></p>
+      <?php else : ?>
+        <p><?= $renewing ? 'Next payment due' : 'First payment if enabled' ?> <?= e($subscription['due']) ?> from your simulated wallet.
+          Balance <a class="sky-link" href="<?= e(route('my-wallet')) ?>"><?= e(money($subscription['balance'])) ?></a>.</p>
+        <p>Changing plans turns renewal off. A price change pauses payment. Insufficient funds are retried daily.</p>
+        <?php if ($subscription['balance'] < $subscription['price']) : ?>
+          <p><a class="sky-link" href="<?= e(route('my-wallet')) ?>">Top up</a> to cover the monthly price.</p>
+        <?php endif; ?>
+      <?php endif; ?>
+    </div>
     <?php if ($renewing || !$subscription['pause']) : ?>
       <form method="post" action="<?= e(route('shop-renewal')) ?>">
         <?= csrf_field() ?>
@@ -45,4 +84,4 @@ $renewing = $subscription['enabled'];
       </form>
     <?php endif; ?>
   </section>
-</div>
+<?php endif; ?>

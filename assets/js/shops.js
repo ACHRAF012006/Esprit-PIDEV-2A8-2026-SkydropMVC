@@ -8,7 +8,7 @@
  *    disabled, "Use Monday's hours" copies Monday to every ticked day, and each ticked day needs both times with the
  *    closing after the opening; at least one day is ticked. Messages and pattern come from OwnerShopController
  *    through data- attributes, so PHP and JavaScript say the same thing.
- * 4. Owner shop form, logo (input[data-shop-logo]): 2 MB or less and a JPG / PNG / WEBP type, with the messages
+ * 4. Owner shop form, logo and cover (input[data-shop-image]): 2 MB or less and a JPG / PNG / WEBP type, with the messages
  *    and limits written by the view from OwnerShopController (data-max-bytes, data-types, data-*-message).
  *    forms.js checks "required". The server reads the real type from the file content again.
  */
@@ -168,32 +168,32 @@
     }
 
     // ---------------------------------------------------------------------------------------------
-    // 4. Logo
+    // 4. Logo and cover
     // ---------------------------------------------------------------------------------------------
 
-    /** '' when the chosen logo is fine (or no file is chosen: forms.js handles "required"), otherwise the message. */
-    function logoError(input) {
+    /** '' when the chosen image is fine (or no file is chosen: forms.js handles "required"), otherwise the message. */
+    function imageError(input) {
         var file = input.files && input.files[0];
         if (!file) { return ''; }
         if (file.size > parseInt(input.dataset.maxBytes, 10)) { return input.dataset.sizeMessage; }
         return input.dataset.types.split(',').indexOf(file.type) === -1 ? input.dataset.typeMessage : '';
     }
 
-    function showLogo(input, text) {
-        message('logo-file-error', input, text);
-        var server = document.getElementById('logo-error');
+    function showImageError(input, text) {
+        message(input.id + '-file-error', input, text);
+        var server = document.getElementById(input.id + '-error');
         if (server && text) { server.hidden = true; }
     }
 
-    function logoRule(input) {
+    function imageRule(input) {
         // Capture phase, like the hours rule: runs before forms.js.
         document.addEventListener('submit', function (event) {
             if (event.target !== input.form) { return; }
-            var text = logoError(input);
-            showLogo(input, text);
+            var text = imageError(input);
+            showImageError(input, text);
             if (text) { event.preventDefault(); }
         }, true);
-        input.addEventListener('change', function () { showLogo(input, logoError(input)); });
+        input.addEventListener('change', function () { showImageError(input, imageError(input)); });
     }
 
     function ready(fn) {
@@ -204,6 +204,6 @@
         drawMap();
         document.querySelectorAll('button[data-near-me]').forEach(nearMe);
         document.querySelectorAll('fieldset[data-hours-table]').forEach(hoursTable);
-        document.querySelectorAll('input[data-shop-logo]').forEach(logoRule);
+        document.querySelectorAll('input[data-shop-image]').forEach(imageRule);
     });
 })();

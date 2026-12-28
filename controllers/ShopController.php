@@ -26,11 +26,13 @@ final class ShopController extends Controller
     /**
      * Columns of a shop with its plan (JOIN shop_plans) and today's hours (LEFT JOIN shop_hours on today's day:
      * no row = closed today). "Open now" is computed by MySQL; closes_at is always after opens_at (owner form rule
-     * and CHECK of the table), so a simple comparison is enough. WEEKDAY() + 1: 1 = Monday ... 7 = Sunday.
+     * and CHECK of the table). The last 30 minutes before closing count as closing soon.
+     * WEEKDAY() + 1: 1 = Monday ... 7 = Sunday.
      */
     private const COLUMNS = 'SELECT s.*, p.name AS plan_name, p.rank_weight,
             WEEKDAY(CURDATE()) + 1 AS today, t.opens_at AS today_opens, t.closes_at AS today_closes,
-            (t.shop_id IS NOT NULL AND CURTIME() >= t.opens_at AND CURTIME() < t.closes_at) AS open_now';
+            (t.shop_id IS NOT NULL AND CURTIME() >= t.opens_at AND CURTIME() < t.closes_at) AS open_now,
+            (CURTIME() >= t.opens_at AND TIME_TO_SEC(TIMEDIFF(t.closes_at, CURTIME())) BETWEEN 1 AND 1800) AS closing_soon';
     private const FROM = '
         FROM shops s
         JOIN shop_plans p ON p.id = s.plan_id
@@ -100,11 +102,7 @@ final class ShopController extends Controller
         }
         $images = [];
         foreach ($shops as $shop) {
-            $art = self::DEMO_ART[$shop->getName()] ?? null;
-            $images[$shop->getId()] = [
-                'cover' => self::cardImage($shop->getCover(), $art, 'webp'),
-                'logo' => self::cardImage($shop->getLogo(), $art, 'svg'),
-            ];
+            $images[$shop->getId()] = self::cardImages($shop);
         }
         $this->render('front/shops', [
             'title' => 'Shops | SKYDROP',
@@ -181,6 +179,17 @@ final class ShopController extends Controller
         return $details;
     }
 
+    /** The directory, public shop page and owner's preview share the same artwork. */
+    public static function cardImages(?ShopModel $shop): array
+    {
+        $art = $shop ? (self::DEMO_ART[$shop->getName()] ?? null) : null;
+        return [
+            'cover' => self::cardImage($shop?->getCover(), $art, 'webp'),
+            'logo' => self::cardImage($shop?->getLogo(), $art, 'svg'),
+            'fallbackCover' => $art ? asset("img/shops/$art.webp") : null,
+        ];
+    }
+
     /** Use owner uploads when available, otherwise fall back to the demo shop's artwork. */
     private static function cardImage(?string $upload, ?string $art, string $extension): ?string
     {
@@ -203,6 +212,7 @@ final class ShopController extends Controller
         $this->render('front/shop', [
             'title' => $shop->getName() . ' | SKYDROP',
             'shop' => $shop,
+            'images' => self::cardImages($shop),
             'hours' => $this->hoursOf($shop->getId()),
             'products' => $products->ofShop($shop->getId()),
             'shopRating' => $products->shopRating($shop->getId()),

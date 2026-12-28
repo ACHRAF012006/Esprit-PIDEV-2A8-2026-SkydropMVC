@@ -20,7 +20,7 @@ final class ShopSubscriptionController extends Controller
     /** Recommend the least expensive tier with room for the catalogue and sales-driven growth. */
     public function overview(ShopModel $shop, array $plans): array
     {
-        $stmt = $this->db->prepare("SELECT p.monthly_price, p.is_active, CURDATE() AS today,
+        $stmt = $this->db->prepare("SELECT p.monthly_price, p.max_products, p.is_active, CURDATE() AS today,
                 r.shop_id, r.plan_id, r.billing_day, r.next_due, r.agreed_price,
                 (SELECT COUNT(*) FROM products WHERE shop_id = s.id) AS products,
                 (SELECT COUNT(*) FROM orders WHERE shop_id = s.id AND status = 'delivered'
@@ -29,6 +29,7 @@ final class ShopSubscriptionController extends Controller
             WHERE s.id = :shop AND s.owner_id = :me");
         $stmt->execute(['shop' => $shop->getId(), 'me' => (int) Auth::id()]);
         $row = $stmt->fetch() ?: abort(404);
+        $capacity = (int) $row['max_products'];
         $products = (int) $row['products'];
         $sales = (int) $row['sales'];
         // One spare listing per five recent orders, capped at 50% of the catalogue.
@@ -56,7 +57,7 @@ final class ShopSubscriptionController extends Controller
         } elseif (!$price) {
             $pause = 'Your plan is free. No payment is needed.';
         }
-        return compact('products', 'sales', 'target', 'suggestion', 'price', 'enabled', 'due', 'balance', 'pause', 'today');
+        return compact('capacity', 'products', 'sales', 'target', 'suggestion', 'price', 'enabled', 'due', 'balance', 'pause', 'today');
     }
 
     /** POST /owner/shop/renewal. Lock the same shop row as the billing job. */
