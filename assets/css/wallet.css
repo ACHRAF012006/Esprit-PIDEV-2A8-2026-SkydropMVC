@@ -1,0 +1,7 @@
+/*
+ * S2 Mili - My wallet, front office (customers): the balance in big and the colours of money in / out.
+ * The back office uses the TailAdmin classes that already exist (text-green-600, text-red-600).
+ */
+.wallet-balance { font-size: 2.25rem; }
+.wallet-in { color: var(--ds-teal-ink); font-weight: 600; }
+.wallet-out { color: var(--ds-danger); font-weight: 600; }

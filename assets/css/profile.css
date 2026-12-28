@@ -1,0 +1,26 @@
+/*
+ * S1 - Profile page: "My account" is an expandable list (native <details> / <summary>, no JavaScript).
+ * Each panel is a .ds-card; the summary is the clickable title row with a chevron that turns when it is open.
+ */
+.profile-panels { display: flex; flex-direction: column; gap: 16px; }
+.profile-panel > summary {
+    display: flex; align-items: center; justify-content: space-between; gap: 12px;
+    padding: 20px 24px; cursor: pointer; list-style: none; border-radius: inherit;
+}
+.profile-panel > summary::-webkit-details-marker { display: none; }
+.profile-panel > summary::after {
+    content: "\f282"; font-family: "bootstrap-icons"; margin-left: auto; transition: transform .2s ease;
+}
+.profile-panel[open] > summary::after { transform: rotate(180deg); }
+.profile-panel > summary:hover { background: var(--ds-subtle); }
+.profile-panel > summary:focus-visible { outline: 2px solid var(--ds-teal-ink); outline-offset: 2px; }
+.profile-panel-title { display: flex; align-items: center; gap: 10px; }
+.profile-panel-body { padding-top: 0; }
+.profile-panel[open] > .profile-panel-body { border-top: 1px solid var(--ds-border); padding-top: 20px; }
+.profile-addresses { list-style: none; margin: 0; padding: 0; }
+.profile-addresses li {
+    display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 16px;
+    padding: 12px 0; border-bottom: 1px solid var(--ds-border);
+}
+.profile-addresses li:last-child { border-bottom: 0; }
+.profile-address-links { display: flex; gap: 16px; }
