@@ -200,9 +200,8 @@ final class AdController extends Controller
      * The click-fraud check. Every click is written in ad_clicks with its verdict; only a 'counted' click adds 1 to
      * ads.clicks (what the advertiser pays for and sees):
      *   own        - the advertiser clicking their own ad;
-     *   repeat     - the same visitor again in the same session (refresh, double click);
-     *   suspicious - the same IP already clicked this ad CLICK_LIMIT times in the last CLICK_WINDOW minutes, for example
-     *                a script that deletes its cookies to look like a new visitor each time;
+     *   suspicious - this IP already made CLICK_LIMIT non-owner clicks on this ad in the window, even in one session;
+     *   repeat     - the same session clicked again below the IP limit;
      *   counted    - every other click.
      */
     private function recordClick(AdModel $ad): string
@@ -210,17 +209,21 @@ final class AdController extends Controller
         $ip = substr((string) ($_SERVER['REMOTE_ADDR'] ?? ''), 0, 45);
         if (Auth::id() === $ad->getAdvertiserId()) {
             $verdict = 'own';
-        } elseif (!empty($_SESSION['ad_counted']['clicks'][$ad->getId()])) {
-            $verdict = 'repeat';
         } else {
-            // Every click of this IP on this ad in the window, whatever its verdict: a script that keeps clicking stays blocked.
+            // Check the IP limit before session duplicates so repeated clicks can trigger an alert.
             $stmt = $this->db->prepare("SELECT COUNT(*) FROM ad_clicks WHERE ad_id = :ad AND ip_address = :ip
                 AND verdict <> 'own' AND clicked_at > NOW() - INTERVAL :minutes MINUTE");
             $stmt->bindValue('ad', $ad->getId(), \PDO::PARAM_INT);
             $stmt->bindValue('ip', $ip);
             $stmt->bindValue('minutes', self::CLICK_WINDOW, \PDO::PARAM_INT);
             $stmt->execute();
-            $verdict = (int) $stmt->fetchColumn() >= self::CLICK_LIMIT ? 'suspicious' : 'counted';
+            if ((int) $stmt->fetchColumn() >= self::CLICK_LIMIT) {
+                $verdict = 'suspicious';
+            } elseif (!empty($_SESSION['ad_counted']['clicks'][$ad->getId()])) {
+                $verdict = 'repeat';
+            } else {
+                $verdict = 'counted';
+            }
         }
         $stmt = $this->db->prepare('INSERT INTO ad_clicks (ad_id, user_id, ip_address, verdict) VALUES (:ad, :user, :ip, :verdict)');
         $stmt->execute(['ad' => $ad->getId(), 'user' => Auth::id(), 'ip' => $ip, 'verdict' => $verdict]);
