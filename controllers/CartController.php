@@ -33,7 +33,8 @@ final class CartController extends Controller
         $pendingProduct = $pending ? $this->product((int) $pending['product_id']) : null;
         $this->render('front/cart', [
             'title' => 'My cart | SKYDROP',
-            'pageStyles' => ['css/orders.css'],
+            'pageStyles' => ['css/products.css', 'css/orders.css'],
+            'suggestions' => $this->suggestions(),
             'productsReady' => class_exists('ProductController'),
             'old' => $old,
             'payments' => OrderController::PAYMENTS,
@@ -41,6 +42,37 @@ final class CartController extends Controller
             'pending' => $pendingProduct ? ['product' => $pendingProduct, 'quantity' => (int) $pending['quantity']] : null,
             'errors' => $errors,
         ] + $summary);
+    }
+
+    /** Smart Cart: only suggest products that can join this shop's cart. */
+    private function suggestions(): array
+    {
+        $cart = $this->cart();
+        if (!$cart['items'] || !class_exists('ProductController')) {
+            return [];
+        }
+
+        $products = (new ProductController())->ofShop($cart['shop_id']);
+        $categories = [];
+        foreach ($products as $product) {
+            if (isset($cart['items'][$product->getId()])) {
+                $categories[] = $product->getCategoryId();
+            }
+        }
+
+        $suggestions = [];
+        foreach ($products as $product) {
+            if (isset($cart['items'][$product->getId()]) || $product->getStock() < 1) {
+                continue;
+            }
+            if (in_array($product->getCategoryId(), $categories, true)) {
+                $suggestions[] = $product;
+                if (count($suggestions) === 3) {
+                    break;
+                }
+            }
+        }
+        return $suggestions;
     }
 
     /** POST /cart/add: product_id and quantity. "replace=1" empties a cart of another shop first (the customer agreed). */

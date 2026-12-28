@@ -113,6 +113,38 @@ require VIEW_PATH . '/partials/page-banner.php';
                     </div>
                 </div>
             </div>
+            <?php if (!empty($suggestions)) : ?>
+                <section class="mt-4" aria-labelledby="smart-cart">
+                    <h2 class="h5 mb-3" id="smart-cart">You may also like</h2>
+                    <div class="row g-3">
+                        <?php foreach ($suggestions as $product) : ?>
+                            <div class="col-12 col-sm-6 col-lg-4">
+                                <article class="ds-card h-100">
+                                    <div class="ds-card-body d-flex flex-column h-100">
+                                        <?php $photo = $product->getMainImageUrl(); ?>
+                                        <div class="pr-card-media <?= $photo ? 'has-photo' : '' ?>">
+                                            <?php if ($photo) : ?>
+                                                <img src="<?= e($photo) ?>" alt="<?= e($product->getName()) ?>" loading="lazy">
+                                            <?php else : ?>
+                                                <i class="bi <?= e(ProductController::icon($product->getCategoryName())) ?>" aria-hidden="true"></i>
+                                                <span class="pr-card-cat"><?= e($product->getCategoryName()) ?></span>
+                                            <?php endif; ?>
+                                        </div>
+                                        <h3 class="h6 mt-3"><?= e($product->getName()) ?></h3>
+                                        <p class="order-price"><?= e(OrderController::price($product->getPrice())) ?></p>
+                                        <form class="mt-auto mb-0" method="post" action="<?= e(route('cart-add')) ?>">
+                                            <?= csrf_field() ?>
+                                            <input type="hidden" name="product_id" value="<?= (int) $product->getId() ?>">
+                                            <input type="hidden" name="quantity" value="1">
+                                            <button type="submit" class="btn btn-outline w-100">Add to Cart<span class="visually-hidden">: <?= e($product->getName()) ?></span></button>
+                                        </form>
+                                    </div>
+                                </article>
+                            </div>
+                        <?php endforeach; ?>
+                    </div>
+                </section>
+            <?php endif; ?>
         <?php endif; ?>
     </div>
     <?php if ($items && !$problems) : ?>
