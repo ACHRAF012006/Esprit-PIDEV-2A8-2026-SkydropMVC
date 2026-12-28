@@ -27,13 +27,17 @@ final class CartController extends Controller
         Auth::requireRole('customer');
         $errors = $_SESSION['errors'] ?? [];
         $pending = $_SESSION['cart_pending'] ?? null;
-        unset($_SESSION['errors'], $_SESSION['cart_pending']);
+        $old = $_SESSION['old'] ?? [];
+        unset($_SESSION['errors'], $_SESSION['cart_pending'], $_SESSION['old']);
         $summary = $this->summary();
         $pendingProduct = $pending ? $this->product((int) $pending['product_id']) : null;
         $this->render('front/cart', [
             'title' => 'My cart | SKYDROP',
             'pageStyles' => ['css/orders.css'],
             'productsReady' => class_exists('ProductController'),
+            'old' => $old,
+            'payments' => OrderController::PAYMENTS,
+            'couponsReady' => class_exists('CouponController'),
             'pending' => $pendingProduct ? ['product' => $pendingProduct, 'quantity' => (int) $pending['quantity']] : null,
             'errors' => $errors,
         ] + $summary);

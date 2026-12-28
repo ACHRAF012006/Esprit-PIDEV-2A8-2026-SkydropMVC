@@ -107,7 +107,7 @@ require VIEW_PATH . '/partials/page-banner.php';
                             <?php if ($problems) : ?>
                                 <p class="ds-muted small">Fix the products marked in red to check out.</p>
                             <?php else : ?>
-                                <a class="btn btn-primary w-100" href="<?= e(route('checkout')) ?>">Go to checkout</a>
+                                <a class="btn btn-primary w-100" href="#payment">Choose payment</a>
                             <?php endif; ?>
                         </div>
                     </div>
@@ -115,3 +115,6 @@ require VIEW_PATH . '/partials/page-banner.php';
             </div>
         <?php endif; ?>
     </div>
+    <?php if ($items && !$problems) : ?>
+        <?php $inCart = true; require __DIR__ . '/checkout.php'; ?>
+    <?php endif; ?>
