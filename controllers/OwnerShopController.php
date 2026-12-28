@@ -54,6 +54,7 @@ final class OwnerShopController extends Controller
                 $shops->hoursOf($shop->getId())
             );
         }
+        $plans = $this->activePlans();
         $this->render('owner/shop', [
             'title' => ($shop ? 'My shop' : 'Create my shop') . ' | SKYDROP Back office',
             'shop' => $shop,
@@ -62,7 +63,8 @@ final class OwnerShopController extends Controller
             'hoursMessage' => self::HOURS_MESSAGE,
             'hoursRequiredMessage' => self::HOURS_REQUIRED_MESSAGE,
             'noDayMessage' => self::NO_DAY_MESSAGE,
-            'plans' => $this->activePlans(),
+            'plans' => $plans,
+            'subscription' => $shop ? (new ShopSubscriptionController())->overview($shop, $plans) : null,
             'phonePattern' => self::PHONE_PATTERN,
             'phoneMessage' => self::PHONE_MESSAGE,
             'timePattern' => self::TIME_PATTERN,
@@ -71,8 +73,8 @@ final class OwnerShopController extends Controller
             'logoTypes' => array_keys(self::LOGO_TYPES),
             'logoSizeMessage' => self::LOGO_SIZE_MESSAGE,
             'logoTypeMessage' => self::LOGO_TYPE_MESSAGE,
-            'pageScripts' => ['js/shops.js'],
-            'pageStyles' => ['css/products.css'], // cover photo preview (S3 Islem)
+            'pageScripts' => ['js/shops.js', 'lib/qrcode-generator-1.4.4.min.js', 'js/shop-tools.js'],
+            'pageStyles' => ['css/products.css', 'css/shops.css', 'css/shop-insights.css'],
         ] + $this->formState());
     }
 
@@ -163,6 +165,10 @@ final class OwnerShopController extends Controller
                 phone = :phone, logo = :logo, cover = :cover, lat = :lat, lng = :lng, status = :status
             WHERE id = :id AND owner_id = :me');
         $stmt->execute($args + ['status' => $status, 'id' => $shop->getId(), 'me' => $me]);
+        // Consent applies only to the chosen plan, including when two edits race.
+        $stmt = $this->db->prepare('DELETE r FROM shop_renewals r JOIN shops s ON s.id = r.shop_id
+            WHERE s.owner_id = :me AND s.id = :id AND r.plan_id <> s.plan_id');
+        $stmt->execute(['me' => $me, 'id' => $shop->getId()]);
         $this->saveHours($shop->getId(), $me, $hours);
         $this->db->commit();
         if ($hasFile) {

@@ -27,7 +27,14 @@
             maxZoom: 19,
             attribution: '&copy; OpenStreetMap contributors'
         }).addTo(map);
-        window.L.marker([lat, lng]).addTo(map).bindPopup(box.dataset.name || '');
+        var pin = window.L.divIcon({
+            className: 'shop-map-pin',
+            html: '<i class="bi bi-geo-alt-fill" aria-hidden="true"></i>',
+            iconSize: [32, 32], iconAnchor: [16, 32], popupAnchor: [0, -32]
+        });
+        var label = document.createElement('span');
+        label.textContent = box.dataset.name || '';
+        window.L.marker([lat, lng], {icon: pin, title: label.textContent}).addTo(map).bindPopup(label);
     }
 
     /** Shows (or removes, when message is '') a message box with the shared look of forms.js, after `anchor`. */

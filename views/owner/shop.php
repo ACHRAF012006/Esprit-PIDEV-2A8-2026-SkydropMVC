@@ -40,7 +40,9 @@ $timeInput = static fn (bool $wrong): string => str_replace('w-full', 'w-36', $w
       <p class="mt-3 text-sm text-gray-500 dark:text-gray-400">
         Customers can see your shop. If you change its name, it must be approved again.
         <a class="sky-link font-medium" href="<?= e(route('shop', ['id' => $shop->getId()])) ?>">See my shop page</a>
+        <button type="button" class="sky-link font-medium" data-shop-qr="<?= e(route('shop', ['id' => $shop->getId()])) ?>" data-name="<?= e($shop->getName()) ?>"><i class="bi bi-qr-code"></i> Shop QR code</button>
       </p>
+      <?php require VIEW_PATH . '/partials/shop-qr.php'; ?>
     <?php else : ?>
       <div class="mt-3 rounded-lg bg-red-50 p-3 text-sm text-red-600 dark:bg-red-500/15 dark:text-red-400">
         <strong>Note of the administrator:</strong> <?= e((string) $shop->getReviewNote()) ?>
@@ -49,6 +51,9 @@ $timeInput = static fn (bool $wrong): string => str_replace('w-full', 'w-36', $w
   <?php endif; ?>
 </div>
 
+<?php if ($subscription) : ?>
+  <?php require VIEW_PATH . '/owner/shop-subscription.php'; ?>
+<?php endif; ?>
 <div class="<?= e((string) ($ui['card'])) ?> p-5 sm:p-6">
   <form method="post" action="<?= e(route('owner-shop')) ?>" enctype="multipart/form-data" novalidate data-validate data-shop-hours>
     <?= csrf_field() ?>

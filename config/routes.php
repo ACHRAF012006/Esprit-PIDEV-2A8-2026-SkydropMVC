@@ -57,6 +57,7 @@ return [
             ['GET', '/shops/{id}', [ShopController::class, 'show'], 'shop'],
             ['GET', '/owner/shop', [OwnerShopController::class, 'form'], 'owner-shop'],
             ['POST', '/owner/shop', [OwnerShopController::class, 'save'], 'owner-shop'],
+            ['POST', '/owner/shop/renewal', [ShopSubscriptionController::class, 'update'], 'shop-renewal'],
             ['GET', '/owner/sales', [OwnerSalesController::class, 'index'], 'owner-sales'],
             ['GET', '/admin/shops', [AdminShopController::class, 'index'], 'admin-shops'],
             ['GET', '/admin/shops/{id}', [AdminShopController::class, 'show'], 'admin-shop'],
@@ -79,7 +80,7 @@ return [
         ],
     ],
 
-    // Wallet of every account (S2 Mili): balance, history, simulated top-up, pay orders and ads, receive the sales.
+    // Wallet (S2 Mili): balance, history, simulated top-ups, order and ad payments, refunds.
     'wallet' => [
         'label' => 'Wallet',
         'routes' => [
@@ -87,7 +88,6 @@ return [
             ['POST', '/wallet/top-up', [WalletController::class, 'topUp'], 'wallet-top-up'],
             ['POST', '/wallet/orders/{id}/pay', [WalletController::class, 'payOrder'], 'wallet-pay-order'],
             ['POST', '/wallet/refunds', [WalletController::class, 'refund'], 'wallet-refund'],
-            ['POST', '/wallet/income', [WalletController::class, 'collect'], 'wallet-collect'],
             ['POST', '/wallet/ads/{id}/pay', [WalletController::class, 'payAd'], 'wallet-pay-ad'],
         ],
         'menu' => [

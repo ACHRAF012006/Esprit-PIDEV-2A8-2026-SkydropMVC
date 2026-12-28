@@ -4,8 +4,8 @@
  * S2 Mili - One shop (row of shops): private attributes, getters / setters and fromArray().
  * No SQL and no logic here: they are in ShopController, OwnerShopController and AdminShopController.
  * Filled from the JOINs of those controllers: planName and rankWeight (shop_plans), ownerUsername (users),
- * today / todayOpensAt / todayClosesAt and openNow (LEFT JOIN shop_hours on today's row), distanceKm (computed by
- * the SQL from the customer's position, on the "near me" list only). The hours of the whole week: ShopHourModel.
+ * today / todayOpensAt / todayClosesAt and openNow (LEFT JOIN shop_hours on today's row), distanceKm from the
+ * sorting origin and homeDistanceKm from the saved address. The hours of the whole week: ShopHourModel.
  */
 final class ShopModel
 {
@@ -38,6 +38,7 @@ final class ShopModel
     private ?string $todayOpensAt = null;
     private ?string $todayClosesAt = null;
     private ?float $distanceKm = null;
+    private ?float $homeDistanceKm = null;
 
     public function getId(): int { return $this->id; }
     public function getOwnerId(): int { return $this->ownerId; }
@@ -66,6 +67,7 @@ final class ShopModel
     public function getTodayClosesAt(): ?string { return $this->todayClosesAt; }
     /** Distance in km from the customer's position, or null (no position given, or the shop has none). */
     public function getDistanceKm(): ?float { return $this->distanceKm; }
+    public function getHomeDistanceKm(): ?float { return $this->homeDistanceKm; }
 
     /** The label of the status, for example "Waiting for approval". */
     public function getStatusLabel(): string { return self::STATUSES[$this->status] ?? $this->status; }
@@ -92,6 +94,7 @@ final class ShopModel
     public function setTodayOpensAt(?string $todayOpensAt): void { $this->todayOpensAt = $todayOpensAt; }
     public function setTodayClosesAt(?string $todayClosesAt): void { $this->todayClosesAt = $todayClosesAt; }
     public function setDistanceKm(?float $distanceKm): void { $this->distanceKm = $distanceKm; }
+    public function setHomeDistanceKm(?float $km): void { $this->homeDistanceKm = $km; }
 
     /**
      * A row of shops, with the joined columns plan_name, rank_weight, owner_username, today, today_opens, today_closes,
@@ -122,6 +125,7 @@ final class ShopModel
         $shop->setTodayOpensAt(isset($row['today_opens']) ? (string) $row['today_opens'] : null);
         $shop->setTodayClosesAt(isset($row['today_closes']) ? (string) $row['today_closes'] : null);
         $shop->setDistanceKm(isset($row['distance_km']) ? (float) $row['distance_km'] : null);
+        $shop->setHomeDistanceKm(isset($row['home_distance_km']) ? (float) $row['home_distance_km'] : null);
         return $shop;
     }
 }
