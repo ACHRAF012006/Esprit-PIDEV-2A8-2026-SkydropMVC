@@ -4,6 +4,15 @@
 
 Sur une base existante, importer uniquement product_promotions.sql dans la base SkyDrop avec phpMyAdmin. Pour une installation neuve, php database/install.php crée aussi la table des promotions. Aucune remise de démonstration ne fait partie de la migration.
 
+## Démonstration locale
+
+Après un pull, ouvrir l’accueil, Produits ou Offres flash sur localhost ou 127.0.0.1. Avec la base skydrop_mvc et le compte de démonstration d’origine, le site crée la table si nécessaire et initialise deux offres uniquement si la table est neuve.
+
+- Crème solaire SPF 50 à −35 % pendant 22 heures.
+- Boîte de six œufs à −20 % pendant 16 heures.
+
+Les délais commencent à la première ouverture. Les prix de base restent inchangés. Une offre expirée ou supprimée ne redémarre pas au prochain affichage. Pour désactiver cette initialisation, définir SKYDROP_DEMO_OFFERS=0 avant de lancer PHP. Sur une autre base, suivre les instructions d’installation ci-dessus.
+
 ## Vérification
 
 1. Depuis un compte commerçant avec boutique approuvée, ouvrir My products puis Offres flash. Choisir un produit actif en stock. Indiquer une date de début passée, une fin dans deux heures et une remise de 15 %. Tester aussi une période qui chevauche cette offre. Elle doit être refusée.

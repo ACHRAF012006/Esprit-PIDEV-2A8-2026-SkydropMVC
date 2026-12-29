@@ -22,8 +22,44 @@ final class PromotionModel
     public const ACTIVE = ' LEFT JOIN product_promotions f ON f.product_id = p.id
         AND f.starts_at <= NOW() AND f.ends_at > NOW() ';
 
+    // Only the local classroom database gets the two sample offers.
+    private function startDemoOffers(): void
+    {
+        if (!in_array($_SERVER['REMOTE_ADDR'] ?? '', ['127.0.0.1', '::1'], true)) return;
+        if (getenv('SKYDROP_DEMO_OFFERS') === '0') return;
+
+        try {
+            $demo = $this->db->prepare("SELECT 1 FROM users WHERE DATABASE() = ? AND id = 3 AND email = ?");
+            $demo->execute(['skydrop_mvc', 'customer@skydrop.test']);
+            if (!$demo->fetchColumn()) return;
+
+            if (!$this->installed()) {
+                $this->db->exec(file_get_contents(__DIR__ . '/../database/product_promotions.sql'));
+            }
+
+            // A used table stays untouched, even if the owner deleted the offers.
+            $check = $this->db->prepare('SELECT AUTO_INCREMENT FROM information_schema.tables
+                WHERE table_schema = DATABASE() AND table_name = ?');
+            $check->execute(['product_promotions']);
+            if ((int) $check->fetchColumn() !== 1) return;
+
+            $insert = $this->db->prepare("INSERT INTO product_promotions
+                (id, product_id, discount_percent, starts_at, ends_at)
+                SELECT IF(p.id = 23, 1, 2), p.id, IF(p.id = 23, 35, 20), NOW(),
+                       TIMESTAMPADD(HOUR, IF(p.id = 23, 22, 16), NOW())
+                FROM products p
+                WHERE ((p.id = 23 AND p.shop_id = 8 AND p.name = ?)
+                    OR (p.id = 3 AND p.shop_id = 1 AND p.name = ?))
+                AND NOT EXISTS (SELECT 1 FROM product_promotions)");
+            $insert->execute(['Sunscreen SPF 50, 50 ml', 'Eggs, box of 6']);
+        } catch (PDOException $e) {
+            error_log('SKYDROP demo offers unavailable: ' . $e->getMessage());
+        }
+    }
+
     public function offers(): array
     {
+        $this->startDemoOffers();
         if (!$this->installed()) return [];
         $stmt = $this->db->prepare("SELECT p.*, c.name AS category_name, f.discount_percent,
             f.ends_at, TIMESTAMPDIFF(SECOND, NOW(), f.ends_at) AS seconds_left,
