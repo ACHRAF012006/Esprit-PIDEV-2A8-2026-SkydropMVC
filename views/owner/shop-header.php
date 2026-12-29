@@ -1,4 +1,4 @@
-<?php // Saved shop details stay separate from the draft preview in the form. ?>
+<?php // Saved shop information and publication status. ?>
 <section class="shop-profile">
   <div class="shop-card-cover">
     <?php if ($images['cover']) : ?><img src="<?= e($images['cover']) ?>" alt=""><?php endif; ?>
@@ -31,12 +31,8 @@
     <?php if ($shop && $shop->getStatus() === 'approved') : ?>
       <?php $shopUrl = route('shop', ['id' => $shop->getId()]); ?>
       <div class="shop-profile-actions">
-        <button type="button" class="<?= e($ui['outline']) ?>" data-shop-qr="<?= e($shopUrl) ?>" data-name="<?= e($shop->getName()) ?>">
-          <i class="bi bi-qr-code" aria-hidden="true"></i> Shop QR code
-        </button>
         <a class="<?= e($ui['primary']) ?>" href="<?= e($shopUrl) ?>">See my shop page <i class="bi bi-arrow-up-right" aria-hidden="true"></i></a>
       </div>
-      <?php require VIEW_PATH . '/partials/shop-qr.php'; ?>
     <?php endif; ?>
   </div>
   <?php if ($shop && $shop->getStatus() === 'pending') : ?>

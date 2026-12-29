@@ -5,7 +5,7 @@
  * 2. Front shop list, "Shops near me" (button[data-near-me]): asks the browser for the customer's position and sends
  *    it in the search form (lat, lng). The server checks it again and computes the distances (ShopController::index).
  * 3. Owner shop form, hours of the week (fieldset[data-hours-table]): the times of a day that is not ticked are
- *    disabled, "Use Monday's hours" copies Monday to every ticked day, and each ticked day needs both times with the
+ *    disabled. Each open day needs both times with the
  *    closing after the opening; at least one day is ticked. Messages and pattern come from OwnerShopController
  *    through data- attributes, so PHP and JavaScript say the same thing.
  * 4. Owner shop form, logo and cover (input[data-shop-image]): 2 MB or less and a JPG / PNG / WEBP type, with the messages
@@ -139,25 +139,9 @@
             r.open.addEventListener('change', function () {
                 r.opens.disabled = !r.open.checked;
                 r.closes.disabled = !r.open.checked;
-                if (r.open.checked && r.opens.value === '' && r.closes.value === '') {
-                    r.opens.value = rows[0].opens.value;
-                    r.closes.value = rows[0].closes.value;
-                }
                 if (tried) { showHours(table); }
             });
         });
-        var copy = table.querySelector('[data-copy-hours]');
-        if (copy) {
-            copy.addEventListener('click', function () {
-                rows.forEach(function (r) {
-                    if (r.open.checked && r !== rows[0]) {
-                        r.opens.value = rows[0].opens.value;
-                        r.closes.value = rows[0].closes.value;
-                    }
-                });
-                if (tried) { showHours(table); }
-            });
-        }
         // Capture phase: runs before forms.js, which may stop the event when another field is wrong.
         document.addEventListener('submit', function (event) {
             if (event.target !== table.form) { return; }

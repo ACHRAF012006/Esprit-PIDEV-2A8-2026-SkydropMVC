@@ -20,10 +20,8 @@ final class WalletController extends Controller
     public const TOP_UP_METHODS = ['card' => 'Bank card', 'd17' => 'D17 mobile wallet'];
     public const KINDS = [
         'top_up' => 'Top-up',
-        'plan_renewal' => 'Shop plan renewed',
         'order_payment' => 'Order paid',
         'order_refund' => 'Cancelled order refunded',
-        'order_income' => 'Delivered order received', // Historical entries only.
         'ad_payment' => 'Ad paid',
         'ad_fee' => 'Ad creation fee', // S5 Karim: taken when an ad is created (OwnerAdController::save())
     ];
@@ -191,15 +189,6 @@ final class WalletController extends Controller
     // =================================================================================================
     // FOR THE OTHER PAGES
     // =================================================================================================
-
-    /** The scheduler locks the subscription and advances its due date in this same transaction. */
-    public function chargePlan(int $owner, float $price, string $reference): bool
-    {
-        if (!$this->db->inTransaction() || $price <= 0) {
-            throw new LogicException('A renewal requires a transaction and a positive price.');
-        }
-        return $this->move($owner, 'plan_renewal', -$price, null, null, $reference) !== null;
-    }
 
     /**
      * S5 Karim - The creation fee of an ad (OwnerAdController::save()): takes $fee out of the wallet, kind 'ad_fee'.

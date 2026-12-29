@@ -20,7 +20,6 @@ $timeInput = static fn (bool $wrong): string => str_replace('w-full', 'w-36', $w
 ?>
 <div class="shop-editor">
   <?php require VIEW_PATH . '/owner/shop-header.php'; ?>
-  <?php require VIEW_PATH . '/owner/shop-subscription.php'; ?>
   <form class="shop-settings" method="post" action="<?= e(route('owner-shop')) ?>" enctype="multipart/form-data" novalidate data-validate data-shop-hours>
     <?= csrf_field() ?>
     <section class="shop-section" aria-labelledby="detailsTitle">
@@ -40,7 +39,7 @@ $timeInput = static fn (bool $wrong): string => str_replace('w-full', 'w-36', $w
           <select class="<?= e((string) ($field('plan_id'))) ?>" id="plan_id" name="plan_id" data-required>
             <option value="">Choose a plan</option>
             <?php foreach ($plans as $plan) : ?>
-              <option data-name="<?= e($plan->getName()) ?>" value="<?= e((string) $plan->getId()) ?>" <?= e((string) ((string) $plan->getId() === $planId ? 'selected' : '')) ?>>
+              <option value="<?= e((string) $plan->getId()) ?>" <?= e((string) ((string) $plan->getId() === $planId ? 'selected' : '')) ?>>
                 <?= e($plan->getName()) ?>: <?= e(number_format($plan->getMonthlyPrice(), 3)) ?> TND per month, up to <?= e((string) ((int) $plan->getMaxProducts())) ?> products
               </option>
             <?php endforeach; ?>
@@ -116,7 +115,6 @@ $timeInput = static fn (bool $wrong): string => str_replace('w-full', 'w-36', $w
         <?php endforeach; ?>
       </div>
       <?= $error('hours') ?>
-      <button type="button" class="<?= e((string) ($ui['outline'])) ?> mt-3" data-copy-hours>Use Monday's hours for every open day</button>
     </fieldset>
     <div class="shop-save">
       <button type="submit" class="<?= e((string) ($ui['primary'])) ?>"><?= e((string) ($shop ? 'Save my shop' : 'Create my shop')) ?></button>

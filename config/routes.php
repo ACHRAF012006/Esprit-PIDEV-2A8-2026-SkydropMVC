@@ -57,7 +57,6 @@ return [
             ['GET', '/shops/{id}', [ShopController::class, 'show'], 'shop'],
             ['GET', '/owner/shop', [OwnerShopController::class, 'form'], 'owner-shop'],
             ['POST', '/owner/shop', [OwnerShopController::class, 'save'], 'owner-shop'],
-            ['POST', '/owner/shop/renewal', [ShopSubscriptionController::class, 'update'], 'shop-renewal'],
             ['GET', '/owner/sales', [OwnerSalesController::class, 'index'], 'owner-sales'],
             ['GET', '/admin/shops', [AdminShopController::class, 'index'], 'admin-shops'],
             ['GET', '/admin/shops/{id}', [AdminShopController::class, 'show'], 'admin-shop'],
