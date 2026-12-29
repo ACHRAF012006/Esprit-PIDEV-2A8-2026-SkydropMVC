@@ -8,7 +8,7 @@
  */
 $invalid = static fn (string $name): string => isset($errors[$name]) ? 'is-invalid' : '';
 // A link to this list with the current filters and some of them changed (empty values are left out).
-$link = static fn (array $change = []): string => route('search', array_filter($change + $filters + ['p' => $page], static fn ($v) => $v !== '' && $v !== null));
+$pageLink = static fn (array $change = []): string => route('search', array_filter($change + $filters + ['p' => $page], static fn ($v) => $v !== '' && $v !== null));
 $filtered = $filters['q'] !== '' || $filters['category'] !== '' || $filters['max_price'] !== '';
 $first = ($page - 1) * ProductController::PER_PAGE + 1;
 $last = min($total, $page * ProductController::PER_PAGE);
@@ -16,6 +16,15 @@ $last = min($total, $page * ProductController::PER_PAGE);
     <?php $catalogueFr = true; require VIEW_PATH . '/front/product-photos.php'; ?>
     <div class="container ds-main pr-page catalogue">
         <?php if ($leader || $picks) require VIEW_PATH . '/front/product-highlights.php'; ?>
+        <?php if ($flashOffers) : ?>
+            <section class="mb-5" aria-labelledby="catalogue-offers">
+                <div class="ds-section-head">
+                    <h2 id="catalogue-offers"><i class="bi bi-lightning-charge-fill" aria-hidden="true"></i> Offres flash</h2>
+                    <a href="<?= e(route('flash-offers')) ?>">Voir les offres →</a>
+                </div>
+                <?php $deals = $flashOffers; require VIEW_PATH . '/front/flash-grid.php'; ?>
+            </section>
+        <?php endif; ?>
         <div class="row g-4">
             <!-- Shop by -->
             <aside class="col-lg-3">
@@ -105,15 +114,15 @@ $last = min($total, $page * ProductController::PER_PAGE);
 
                 <?php if ($pages > 1) : ?>
                     <nav class="pr-pager" aria-label="Pages de résultats">
-                        <?php if ($page > 1) : ?><a class="btn btn-outline" href="<?= e($link(['p' => $page - 1])) ?>"><i class="bi bi-chevron-left" aria-hidden="true"></i> Précédent</a><?php endif; ?>
+                        <?php if ($page > 1) : ?><a class="btn btn-outline" href="<?= e($pageLink(['p' => $page - 1])) ?>"><i class="bi bi-chevron-left" aria-hidden="true"></i> Précédent</a><?php endif; ?>
                         <?php for ($i = 1; $i <= $pages; $i++) : ?>
                             <?php if ($i === $page) : ?>
                                 <span class="pr-pager-current" aria-current="page"><?= $i ?></span>
                             <?php else : ?>
-                                <a href="<?= e($link(['p' => $i])) ?>"><?= $i ?></a>
+                                <a href="<?= e($pageLink(['p' => $i])) ?>"><?= $i ?></a>
                             <?php endif; ?>
                         <?php endfor; ?>
-                        <?php if ($page < $pages) : ?><a class="btn btn-outline" href="<?= e($link(['p' => $page + 1])) ?>">Suivant <i class="bi bi-chevron-right" aria-hidden="true"></i></a><?php endif; ?>
+                        <?php if ($page < $pages) : ?><a class="btn btn-outline" href="<?= e($pageLink(['p' => $page + 1])) ?>">Suivant <i class="bi bi-chevron-right" aria-hidden="true"></i></a><?php endif; ?>
                     </nav>
                 <?php endif; ?>
             </div>

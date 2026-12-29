@@ -94,8 +94,11 @@ final class ProductController extends Controller
         $products = array_map([ProductModel::class, 'fromArray'], $stmt->fetchAll());
         $leader = null;
         $picks = [];
+        $flashOffers = [];
         if ($page === 1 && !$filters['category'] && $filters['q'] === '' && $filters['max_price'] === '' && !$errors && $filters['sort'] === 'newest') {
-            $leader = (new PromotionModel())->bestSellers()[0] ?? null;
+            $promotions = new PromotionModel();
+            $leader = $promotions->bestSellers()[0] ?? null;
+            $flashOffers = array_slice($promotions->offers(), 0, 3);
             if ($leader) {
                 // Same category as the bestseller, excluding the bestseller itself.
                 $picks = $this->listing(' AND p.category_id = :cat AND p.id <> :leader',
@@ -112,11 +115,12 @@ final class ProductController extends Controller
 
         $this->render('front/search', [
             'title' => 'Products | SKYDROP',
-            'pageStyles' => ['css/products.css', 'css/catalogue.css'],
-            'pageScripts' => ['js/products.js'],
+            'pageStyles' => ['css/products.css', 'css/catalogue.css', 'css/promotions.css'],
+            'pageScripts' => ['js/products.js', 'js/promotions.js'],
             'products' => $products,
             'leader' => $leader,
             'picks' => $picks,
+            'flashOffers' => $flashOffers,
             'categories' => $categories,
             'sorts' => self::SORT_LABELS,
             'filters' => $filters,
