@@ -37,11 +37,11 @@ final class ProductController extends Controller
     ];
 
     public const SORT_LABELS = [
-        'newest' => 'Newest first',
-        'rating' => 'Avg. customer review',
-        'price_asc' => 'Price: low to high',
-        'price_desc' => 'Price: high to low',
-        'name' => 'Name: A to Z',
+        'newest' => 'Nouveautés',
+        'rating' => 'Meilleures notes',
+        'price_asc' => 'Prix croissant',
+        'price_desc' => 'Prix décroissant',
+        'name' => 'Nom de A à Z',
     ];
 
     public function __construct()
@@ -91,11 +91,32 @@ final class ProductController extends Controller
         $stmt->bindValue('offset', ($page - 1) * self::PER_PAGE, \PDO::PARAM_INT);
         $stmt->execute();
 
+        $products = array_map([ProductModel::class, 'fromArray'], $stmt->fetchAll());
+        $leader = null;
+        $picks = [];
+        if ($page === 1 && !$filters['category'] && $filters['q'] === '' && $filters['max_price'] === '' && !$errors && $filters['sort'] === 'newest') {
+            $leader = (new PromotionModel())->bestSellers()[0] ?? null;
+            if ($leader) {
+                // Same category as the bestseller, excluding the bestseller itself.
+                $picks = $this->listing(' AND p.category_id = :cat AND p.id <> :leader',
+                    ['cat' => $leader['category_id'], 'leader' => $leader['id']],
+                    'avg_rating DESC, review_count DESC, p.created_at DESC, p.id DESC', 2);
+            }
+            foreach ($products as $candidate) {
+                if (count($picks) === 2) break;
+                if ($candidate->getId() !== (int) ($leader['id'] ?? 0) && !in_array($candidate, $picks)) {
+                    $picks[] = $candidate;
+                }
+            }
+        }
+
         $this->render('front/search', [
             'title' => 'Products | SKYDROP',
-            'pageStyles' => ['css/products.css'],
+            'pageStyles' => ['css/products.css', 'css/catalogue.css'],
             'pageScripts' => ['js/products.js'],
-            'products' => array_map([ProductModel::class, 'fromArray'], $stmt->fetchAll()),
+            'products' => $products,
+            'leader' => $leader,
+            'picks' => $picks,
             'categories' => $categories,
             'sorts' => self::SORT_LABELS,
             'filters' => $filters,

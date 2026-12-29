@@ -32,7 +32,7 @@ if (!$photo && !empty($demoPhoto)) {
                     <span class="pr-rating-count">(<?= (int) $product->getReviewCount() ?>)</span>
                 </a>
             <?php else : ?>
-                <p class="pr-rating pr-rating-none">No reviews yet</p>
+                <p class="pr-rating pr-rating-none"><?= !empty($catalogueFr) ? 'Aucun avis' : 'No reviews yet' ?></p>
             <?php endif; ?>
             <?php if (empty($hideShop)) : ?>
                 <p class="pr-card-shop"><i class="bi bi-shop" aria-hidden="true"></i>
@@ -48,9 +48,9 @@ if (!$photo && !empty($demoPhoto)) {
                 <?php if ($stock <= 0) : ?>
                     <span class="pr-out">Out of stock</span>
                 <?php elseif ($stock <= ProductController::LOW_STOCK) : ?>
-                    <span class="pr-low">Only <?= (int) $stock ?> left in stock</span>
+                    <span class="pr-low"><?= !empty($catalogueFr) ? 'Stock restant : ' . (int) $stock : 'Only ' . (int) $stock . ' left in stock' ?></span>
                 <?php else : ?>
-                    <span class="pr-in">In stock</span>
+                    <span class="pr-in"><?= !empty($catalogueFr) ? 'En stock' : 'In stock' ?></span>
                 <?php endif; ?>
             </p>
         </div>
