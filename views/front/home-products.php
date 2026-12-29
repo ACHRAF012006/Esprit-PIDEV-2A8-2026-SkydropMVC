@@ -5,14 +5,7 @@
  */
 $newest = (new ProductController())->newest(6);
 $cardCol = 'col-6 col-md-4 col-xl-2';
-$demoPhotos = [
-    'Vitamin C 1000 mg, 20 tablets' => 'vitamin-c',
-    'First aid kit' => 'first-aid',
-    'Sunscreen SPF 50, 50 ml' => 'sunscreen',
-    'Paracetamol 500 mg, 16 tablets' => 'paracetamol',
-    'Succulent in a small pot' => 'succulent',
-    'Potted jasmine' => 'jasmine',
-];
+require VIEW_PATH . '/front/product-photos.php';
 if (!$newest) {
     return;
 }

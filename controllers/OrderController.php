@@ -58,6 +58,12 @@ final class OrderController extends Controller
         $summary = $cart->summary();
         $this->refuseBadCart($summary);
 
+        // An offer may have expired while the customer was choosing a payment.
+        if ((int) ($_POST['shown_subtotal'] ?? -1) !== (int) round($summary['subtotal'] * 1000)) {
+            flash('error', 'Le prix du panier a changé. Vérifiez le nouveau total avant de confirmer.');
+            $this->redirect(route('cart'));
+        }
+
         $v = (new Validator($_POST))
             ->required('payment')->in('payment', array_keys(self::PAYMENTS))
             ->maxLen('note', 300);
@@ -82,17 +88,27 @@ final class OrderController extends Controller
         if (!$couponsReady) {
             $code = '';
         }
-        if ($errors) {
-            $_SESSION['errors'] = $errors;
-            $_SESSION['old'] = array_intersect_key($_POST, array_flip(['payment', 'note', 'coupon_code']));
-            $this->redirect(route('checkout'));
-        }
-
         // Totals computed on the server from the product prices read again by summary(), never from the form.
         $subtotal = $summary['subtotal'];
         $discount = min($discount, $subtotal);
         $total = round($subtotal - $discount, 3);
         $payment = $v->get('payment');
+
+        $cash = $v->get('cash_amount');
+        if ($payment === 'pickup' && $v->get('exact_cash') !== '1') {
+            if (!preg_match('/^[0-9]{1,10}([.][0-9]{1,3})?$/', $cash) || (float) $cash < $total) {
+                $errors['payment'] = 'Enter at least ' . self::price($total) . ' or tick the exact amount box.';
+            }
+        }
+        if ($payment === 'now' && !in_array($v->get('test_card'), ['visa', 'mastercard'], true)) {
+            $errors['payment'] = 'Choose a test card.';
+        }
+        if ($errors) {
+            $_SESSION['errors'] = $errors;
+            $_SESSION['old'] = array_intersect_key($_POST, array_flip(['payment', 'note', 'coupon_code', 'exact_cash']));
+            $_SESSION['old']['cash_amount'] = $cash;
+            $this->redirect(route('cart') . '#payment');
+        }
 
         $this->db->beginTransaction();
         try {

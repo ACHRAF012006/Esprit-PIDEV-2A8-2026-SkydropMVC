@@ -30,18 +30,18 @@ final class ProductController extends Controller
     /** Sort keys of the search page => ORDER BY (fixed strings, never the browser's text inside the SQL). */
     private const SORTS = [
         'newest' => 'p.created_at DESC, p.id DESC',
-        'price_asc' => 'p.price ASC, p.name ASC',
-        'price_desc' => 'p.price DESC, p.name ASC',
+        'price_asc' => 'sale_price ASC, p.name ASC',
+        'price_desc' => 'sale_price DESC, p.name ASC',
         'name' => 'p.name ASC, p.id ASC',
         'rating' => 'avg_rating DESC, review_count DESC, p.id DESC',
     ];
 
     public const SORT_LABELS = [
-        'newest' => 'Newest first',
-        'rating' => 'Avg. customer review',
-        'price_asc' => 'Price: low to high',
-        'price_desc' => 'Price: high to low',
-        'name' => 'Name: A to Z',
+        'newest' => 'Nouveautés',
+        'rating' => 'Meilleures notes',
+        'price_asc' => 'Prix croissant',
+        'price_desc' => 'Prix décroissant',
+        'name' => 'Nom de A à Z',
     ];
 
     public function __construct()
@@ -75,7 +75,7 @@ final class ProductController extends Controller
         [$shopSelect, $shopJoin] = $this->shopSql();
         [$reviewSelect, $reviewJoin] = $this->extraSql();
 
-        $count = $this->db->prepare('SELECT COUNT(*) FROM products p JOIN categories c ON c.id = p.category_id ' . $shopJoin . $where);
+        $count = $this->db->prepare('SELECT COUNT(*) FROM products p JOIN categories c ON c.id = p.category_id ' . $shopJoin . $reviewJoin . $where);
         $count->execute($args);
         $total = (int) $count->fetchColumn();
         $pages = max(1, (int) ceil($total / self::PER_PAGE));
@@ -91,11 +91,36 @@ final class ProductController extends Controller
         $stmt->bindValue('offset', ($page - 1) * self::PER_PAGE, \PDO::PARAM_INT);
         $stmt->execute();
 
+        $products = array_map([ProductModel::class, 'fromArray'], $stmt->fetchAll());
+        $leader = null;
+        $picks = [];
+        $flashOffers = [];
+        if ($page === 1 && !$filters['category'] && $filters['q'] === '' && $filters['max_price'] === '' && !$errors && $filters['sort'] === 'newest') {
+            $promotions = new PromotionModel();
+            $leader = $promotions->bestSellers()[0] ?? null;
+            $flashOffers = array_slice($promotions->offers(), 0, 3);
+            if ($leader) {
+                // Same category as the bestseller, excluding the bestseller itself.
+                $picks = $this->listing(' AND p.category_id = :cat AND p.id <> :leader',
+                    ['cat' => $leader['category_id'], 'leader' => $leader['id']],
+                    'avg_rating DESC, review_count DESC, p.created_at DESC, p.id DESC', 2);
+            }
+            foreach ($products as $candidate) {
+                if (count($picks) === 2) break;
+                if ($candidate->getId() !== (int) ($leader['id'] ?? 0) && !in_array($candidate, $picks)) {
+                    $picks[] = $candidate;
+                }
+            }
+        }
+
         $this->render('front/search', [
             'title' => 'Products | SKYDROP',
-            'pageStyles' => ['css/products.css'],
-            'pageScripts' => ['js/products.js'],
-            'products' => array_map([ProductModel::class, 'fromArray'], $stmt->fetchAll()),
+            'pageStyles' => ['css/products.css', 'css/catalogue.css', 'css/promotions.css'],
+            'pageScripts' => ['js/products.js', 'js/promotions.js'],
+            'products' => $products,
+            'leader' => $leader,
+            'picks' => $picks,
+            'flashOffers' => $flashOffers,
             'categories' => $categories,
             'sorts' => self::SORT_LABELS,
             'filters' => $filters,
@@ -294,6 +319,12 @@ final class ProductController extends Controller
         $select .= $this->hasTable('product_images')
             ? ', (SELECT pi.file FROM product_images pi WHERE pi.product_id = p.id ORDER BY pi.position, pi.id LIMIT 1) AS main_image'
             : ', NULL AS main_image';
+        if ($this->hasTable('product_promotions')) {
+            $select .= ', ' . PromotionModel::PRICE . ' AS sale_price';
+            $join .= PromotionModel::ACTIVE;
+        } else {
+            $select .= ', p.price AS sale_price';
+        }
         return [$select, $join];
     }
 
@@ -372,7 +403,8 @@ final class ProductController extends Controller
             $args['category'] = (int) $f['category'];
         }
         if ($f['max_price'] !== '') {
-            $sql .= ' AND p.price <= :max_price';
+            $price = $this->hasTable('product_promotions') ? PromotionModel::PRICE : 'p.price';
+            $sql .= " AND $price <= :max_price";
             $args['max_price'] = (string) $f['max_price'];
         }
         return [$sql, $args];

@@ -25,6 +25,9 @@ $full = $maxProducts !== null && count($products) >= $maxProducts;
     <?php endif; ?>
   </div>
 <?php else : ?>
+  <?php if ((new PromotionModel())->installed()) : ?>
+    <a class="<?= $ui['outline'] ?> mb-4" href="<?= e(route('owner-promotions')) ?>">Offres flash</a>
+  <?php endif; ?>
   <div class="<?= $ui['card'] ?>">
     <div class="flex flex-wrap items-center justify-between gap-3 px-5 py-4 sm:px-6">
       <div>
