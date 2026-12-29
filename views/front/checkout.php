@@ -15,6 +15,7 @@ $payment = (string) ($old['payment'] ?? '');
     <div class="container ds-main">
         <form id="payment" data-subtotal="<?= (int) round($subtotal * 1000) ?>" method="post" action="<?= e(route('checkout')) ?>" novalidate data-validate>
             <?= csrf_field() ?>
+            <input type="hidden" name="shown_subtotal" value="<?= (int) round($subtotal * 1000) ?>">
             <div class="row g-4">
                 <div class="col-lg-7">
                     <div class="ds-card mb-4">

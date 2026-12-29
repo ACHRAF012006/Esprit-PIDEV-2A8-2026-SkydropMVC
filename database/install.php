@@ -32,4 +32,5 @@ foreach (preg_split('/;\s*(\R|$)/', $sql) as $statement) {
     }
 }
 $pdo->exec('SET FOREIGN_KEY_CHECKS = 1');
+$pdo->exec(file_get_contents(__DIR__ . '/product_promotions.sql'));
 echo "Database `$name` is ready (database/skydrop.sql).\n";

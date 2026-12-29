@@ -58,6 +58,12 @@ final class OrderController extends Controller
         $summary = $cart->summary();
         $this->refuseBadCart($summary);
 
+        // An offer may have expired while the customer was choosing a payment.
+        if ((int) ($_POST['shown_subtotal'] ?? -1) !== (int) round($summary['subtotal'] * 1000)) {
+            flash('error', 'Le prix du panier a changé. Vérifiez le nouveau total avant de confirmer.');
+            $this->redirect(route('cart'));
+        }
+
         $v = (new Validator($_POST))
             ->required('payment')->in('payment', array_keys(self::PAYMENTS))
             ->maxLen('note', 300);

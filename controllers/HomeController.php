@@ -11,7 +11,9 @@ final class HomeController extends Controller
     {
         $this->render('front/home', [
             'title' => 'SKYDROP | Local shops, delivered',
-            'pageStyles' => ['css/products.css', 'css/home.css'],
+            'pageStyles' => ['css/products.css', 'css/home.css', 'css/promotions.css'],
+            'pageScripts' => ['js/promotions.js'],
+            'flashSales' => (new PromotionController())->home(),
             'categories' => has_route('search') ? (new ProductController())->activeCategories() : [],
         ]);
     }

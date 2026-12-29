@@ -101,6 +101,9 @@ return [
     'product' => [
         'label' => 'Products',
         'routes' => [
+            ['GET', '/flash-offers', [PromotionController::class, 'index'], 'flash-offers'],
+            ['GET', '/owner/promotions', [PromotionController::class, 'manage'], 'owner-promotions'],
+            ['POST', '/owner/promotions/save', [PromotionController::class, 'save'], 'promotion-save'],
             ['GET', '/search', [ProductController::class, 'search'], 'search'],
             ['GET', '/products/{id}', [ProductController::class, 'product'], 'product'],
             ['POST', '/products/{id}/reviews', [ProductReviewController::class, 'save'], 'product-review'],
@@ -118,7 +121,7 @@ return [
             ['POST', '/admin/products/{id}/delete', [AdminProductController::class, 'delete'], 'admin-product-delete'],
         ],
         'menu' => [
-            'front' => [['search', 'Products']],
+            'front' => [['search', 'Products'], ['flash-offers', 'Offres flash']],
             'owner' => [['owner-products', 'My products', 'bi-box-seam', ['shop_owner', 'admin']]],
             'admin' => [['admin-products', 'Products', 'bi-box-seam'], ['admin-categories', 'Categories', 'bi-tags']],
         ],

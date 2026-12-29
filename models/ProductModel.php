@@ -65,7 +65,7 @@ final class ProductModel
         $product->setCategoryId((int) ($row['category_id'] ?? 0));
         $product->setName((string) ($row['name'] ?? ''));
         $product->setDescription(isset($row['description']) ? (string) $row['description'] : null);
-        $product->setPrice((float) ($row['price'] ?? 0));
+        $product->setPrice((float) ($row['sale_price'] ?? $row['price'] ?? 0));
         $product->setStock((int) ($row['stock'] ?? 0));
         $product->setWeightGrams((int) ($row['weight_grams'] ?? 0));
         $product->setActive((bool) ($row['is_active'] ?? true));

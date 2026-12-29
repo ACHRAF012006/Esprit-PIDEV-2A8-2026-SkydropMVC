@@ -1,3 +1,5 @@
+<?php require VIEW_PATH . '/front/product-photos.php'; ?>
+<?php if ($flashSales['featured']) require VIEW_PATH . '/front/flash-banner.php'; ?>
 <section class="market-hero" aria-labelledby="market-title">
     <div class="container">
         <h1 id="market-title">Shop local.<br><span>Get it delivered.</span></h1>
@@ -24,6 +26,7 @@
             <?php endforeach; ?>
         </nav>
     <?php endif; ?>
+    <?php require VIEW_PATH . '/front/flash-sections.php'; ?>
     <?= slot('home') ?>
     <?= slot('home-top') ?>
 </div>

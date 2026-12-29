@@ -1,0 +1,80 @@
+/* S3 · Offres flash */
+.flash-hero { margin-block: 24px; }
+.flash-ribbon {
+    display: flex; align-items: center; justify-content: space-between; gap: 24px;
+    padding: clamp(24px,4vw,54px) 6%; border-radius: 24px; color: white;
+    background: radial-gradient(circle at 87% 140%, #ffc965 0 29%, transparent 29.2%),
+                radial-gradient(circle at 88% 115%, #ff7165 0 42%, transparent 42.2%),
+                linear-gradient(115deg,#28104d,#6721aa 55%,#c32b82);
+}
+.flash-label { font-size: .92rem; font-weight: 800; letter-spacing: .16em; }
+.flash-label i, .flash-copy h2 span { color: #ffdf68; }
+.office-front .flash-copy h2 { color: white; font-size: clamp(2rem,4.2vw,4rem); letter-spacing: -.05em; margin: 10px 0; }
+.flash-copy h2 span { display: inline-block; }
+.flash-copy p { color: white; margin-bottom: 24px; }
+[data-countdown] { display: inline-block; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.flash-copy strong { margin-left: 6px; padding: 5px 10px; background: #230a48aa; border-radius: 8px; }
+.flash-action, .flash-action:hover {
+    display: inline-flex; gap: 15px; padding: 12px 22px; border-radius: 32px;
+    font-weight: 700; color: #261448; background: #ffdf68;
+}
+.flash-action:hover { background: #fff0ae; }
+.flash-feature, .flash-feature:hover {
+    display: flex; align-items: center; width: 42%; gap: 16px; padding: 16px;
+    color: #19243f; background: white; border-radius: 20px; box-shadow: 0 16px 36px #37105630;
+}
+.flash-feature .flash-picture { flex: 0 0 45%; aspect-ratio: 1; border-radius: 14px; }
+.flash-feature > div { min-width: 0; overflow-wrap: anywhere; }
+.flash-feature strong, .flash-feature del { display: block; }
+.flash-feature del { margin-top: 12px; color: #667085; }
+.flash-feature b, .flash-body b { color: #bd2450; font-size: 1.2rem; }
+.flash-heading { margin-bottom: 28px; }
+.flash-heading h1 { margin: 16px 0 6px; }
+.flash-grid { display: grid; gap: 20px; grid-template-columns: repeat(3,minmax(0,1fr)); }
+.flash-card { display: flex; flex-direction: column; border: 1px solid var(--ds-border); border-radius: 18px; overflow: hidden; }
+.flash-media { position: relative; display: block; }
+.flash-picture {
+    display: flex; flex-direction: column; align-items: center; justify-content: center;
+    overflow: hidden; aspect-ratio: 16/9; background: #f3edff; color: #492575;
+}
+.flash-card:nth-child(3n+2) .flash-picture { background: #dbf8f1; color: #085e59; }
+.flash-card:nth-child(3n+3) .flash-picture { background: #fff0df; color: #8b401c; }
+.flash-picture img { width: 100%; height: 100%; object-fit: contain; }
+.flash-picture i { font-size: 3rem; }
+.flash-tag {
+    position: absolute; top: 14px; left: 14px; background: #bd1745; color: white;
+    padding: 5px 12px; border-radius: 30px; font-weight: 700;
+}
+.flash-tag.rank-0 { background: #ffe081; color: #583800; }
+.flash-tag.rank-1 { background: #e4e8f0; color: #2a3d55; }
+.flash-tag.rank-2 { background: #ffc38d; color: #622509; }
+.flash-body { flex: 1; display: flex; flex-direction: column; padding: 20px; }
+.flash-body h3 { margin: 10px 0 16px; font-size: 1.15rem; overflow-wrap: anywhere; }
+.flash-body h3 a { color: var(--ds-text); }
+.flash-body p { margin-top: auto; }
+.flash-body del { color: var(--ds-muted); margin-right: 8px; }
+.flash-units, .flash-time { font-size: .9rem; font-weight: 600; color: var(--ds-muted); }
+.flash-time strong { padding-left: 6px; color: var(--ds-text); }
+.flash-admin form { display: flex; flex-wrap: wrap; gap: 14px; align-items: end; margin-top: 20px; padding: 18px; border: 1px solid var(--ds-border); border-radius: 14px; }
+.flash-admin label { display: grid; gap: 6px; max-width: 100%; }
+.flash-admin input, .flash-admin select { min-width: 0; padding: 9px; border: 1px solid #9da9bc; border-radius: 8px; background: white; color: #14243b; }
+.flash-admin button { background: #532392; color: white; border-radius: 8px; padding: 10px 14px; }
+.flash-admin button[name=remove] { background: #ad2540; }
+@media (hover:hover) and (prefers-reduced-motion:no-preference) {
+    .flash-card, .flash-feature { transition: box-shadow .2s ease, transform .2s ease; }
+    .flash-picture img { transition: transform .38s ease; }
+    .flash-card:hover, .flash-feature:hover { transform: translateY(-3px); box-shadow: 0 10px 24px rgb(3 33 61 / 12%); }
+    .flash-card:hover img, .flash-feature:hover img { transform: scale(1.045); }
+}
+@media (max-width: 900px) {
+    .flash-grid { grid-template-columns: repeat(2,minmax(0,1fr)); }
+    .flash-ribbon { flex-direction: column; align-items: stretch; background: linear-gradient(145deg,#301356,#7828ae 55%,#ff735d); }
+    .flash-feature { width: 100%; }
+    .flash-feature .flash-picture { flex-basis: 34%; max-width: 150px; }
+}
+@media (max-width: 575px) {
+    .flash-grid { grid-template-columns: 1fr; }
+    .flash-feature { gap: 10px; padding: 10px; overflow-wrap: anywhere; }
+    .flash-copy strong { margin: 6px 0 0; }
+    .flash-feature b { font-size: 1rem; }
+}
